@@ -139,10 +139,92 @@ static void touch_edge(const TouchZone *from, uint16_t arrow, float x, float y)
 
 static bool touch_dragged; // as setas deste quadro vieram do dedo
 
+// O que o dedo ainda não virou em seta: a lista anda junto com ele por esse tanto, sem esperar o próximo passo.
+static float pull;
+static int pull_axis;
+static const void *pull_of; // a escolha que a lista arrastada muda
+
+static float touch_pull(int axis, const void *of)
+{
+	return axis == pull_axis && of == pull_of ? pull : 0;
+}
+
+// Onde desenhar uma lista que quer chegar a want: base é a posição dela sem o dedo, que o desenho guarda entre os quadros.
+static float glide(float *base, float want, float ease, int axis, const void *of)
+{
+	const bool held = axis == pull_axis && of == pull_of;
+	*base += (want - *base) * (held && pull ? 1 : ease);
+	if (*base - want < 0.5f && want - *base < 0.5f)
+		*base = want;
+	return *base - touch_pull(axis, of);
+}
+
+// O dedo está em cima de uma parte que responde: ela acende na hora, antes de qualquer coisa acontecer.
+static TouchZone held_zone;
+static bool held;
+
+static void touch_glow(void)
+{
+	if (!held)
+		return;
+	const float r = STYLE == STYLE_BLOCKS ? 6 : STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE || STYLE == STYLE_PANELS ? 18 : 9;
+	const uint32_t c = STYLE == STYLE_SWITCH ? 0x2400A5C8 : 0x30FFFFFF;
+	ui_round(held_zone.x0, held_zone.y0, held_zone.x1 - held_zone.x0, held_zone.y1 - held_zone.y0, r, c, c);
+}
+
+// Onde a grade inteira está à vista, um toque já abre. Onde o toque mostra alguma coisa antes (a caixa que sai da estante,
+// o painel que abre, o destaque que acompanha a fileira), o primeiro escolhe e o segundo abre.
+static bool touch_one_tap(const TouchZone *z)
+{
+	if (touch_one_tap_screen() || STYLE == STYLE_BLOCKS || STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE)
+		return true;
+	return (z->flags & T_DOWN) && STYLE != STYLE_PANELS && STYLE != STYLE_SHELF;
+}
+
+// A escolha que arrastar esta parte muda.
+static void *touch_var(const TouchZone *z)
+{
+	if (!z->count)
+		return NULL;
+	void *at = z->set[z->count - 1].at;
+	return at == (void *)touch_focus_zone() ? (void *)touch_focus_item() : at;
+}
+
+// De um item ao outro na lista: a menor distância entre os vizinhos do mesmo tamanho.
+static float touch_pitch(const TouchZone *from, int axis)
+{
+	float best = 0;
+	for (int i = 0; i < zone_count; i++) {
+		const TouchZone *z = &zones[i];
+		if (z->flags != from->flags || touch_var(z) != touch_var(from))
+			continue;
+		for (int j = 0; j < zone_count; j++) {
+			const TouchZone *o = &zones[j];
+			if (o->flags != z->flags || touch_var(o) != touch_var(z) || o->w != z->w || o->h != z->h)
+				continue;
+			const float d = axis == 1 ? o->x0 - z->x0 : o->y0 - z->y0;
+			// quem está cortado pela beirada daria uma distância errada
+			if (d > 30 && (axis == 1 ? o->x1 - o->x0 >= o->w - 1 && z->x1 - z->x0 >= z->w - 1 : o->y1 - o->y0 >= o->h - 1 && z->y1 - z->y0 >= z->h - 1) &&
+				(!best || d < best))
+				best = d;
+		}
+	}
+	return best;
+}
+
+static int touch_value(const TouchZone *z)
+{
+	const void *at = touch_var(z);
+	int v = 0;
+	if (at)
+		memcpy(&v, at, z->set[z->count - 1].size);
+	return v;
+}
+
 // Uma vez por quadro, antes da entrada: devolve os botões que o dedo apertou.
 static uint16_t touch_frame(void)
 {
-	enum { SLACK = 18, HOLD = 36 };
+	enum { SLACK = 12, HOLD = 28 };
 	static bool down, done, dragging;
 	static TouchZone at;
 	static bool on_zone;
@@ -150,42 +232,70 @@ static uint16_t touch_frame(void)
 	static int frames, axis; // axis: 1 para os lados, 2 para cima e para baixo
 	static bool loose;       // o escolhido mudou por arrastar, não por alguém tocar nele
 	static uint16_t went;    // a última seta, para saber quando ele muda de direção
+	static float pitch;      // o passo da lista arrastada
+	static bool stuck;       // chegou na ponta: a lista só estica
+	static int sent_value;   // a escolha na hora da última seta, para saber se ela andou
+	static bool sent;
 
 	touch_dragged = false;
 	float x = 0, y = 0;
 	const bool finger = porte_toque(&x, &y);
 	if (finger)
 		ui_finger(&x, &y);
+	// a seta do quadro passado não mudou nada: a lista acabou para aquele lado
+	if (sent) {
+		sent = false;
+		if (touch_value(&at) == sent_value) {
+			stuck = true;
+			speed = 0;
+			moved = went & (INPUT_GAMEPAD_DPAD_RIGHT | INPUT_GAMEPAD_DPAD_DOWN) ? -pitch * 0.6f : pitch * 0.6f;
+		}
+	}
+	// solto, o que sobrou assenta sozinho
+	if (!finger && !speed) {
+		pull *= 0.65f;
+		if (pull < 1 && pull > -1)
+			pull = 0;
+	}
 	if (finger && !down) {
 		down = true;
-		dragging = done = false;
+		// encostar numa lista que ainda corre só a segura
+		const bool caught = speed != 0;
+		dragging = stuck = false;
+		done = caught;
 		frames = axis = 0;
-		moved = speed = 0;
+		moved = speed = pitch = 0;
 		went = 0;
+		pull = 0;
 		x0 = last_x = x;
 		y0 = last_y = y;
 		const TouchZone *z = touch_at(x, y);
 		on_zone = z != NULL;
 		if (z)
 			at = *z;
+		held = z && !caught && (z->press || z->count) && z->w < 1000;
+		held_zone = z ? *z : (TouchZone){ 0 };
 		return 0;
 	}
 	const bool lists = on_zone && (at.flags & (T_DOWN | T_ACROSS));
+	const bool row = on_zone && (at.flags & T_FOCUS) && at.w < 500; // fileira de capas
+	if (!finger || dragging || done)
+		held = false;
 	if (!finger && down) {
 		down = false;
 		if (dragging) {
-			if (!lists || (speed < 6 && speed > -6))
+			if (!(lists || (row && axis == 1)) || stuck || (speed < 6 && speed > -6))
 				speed = 0;
 		} else {
 			speed = 0;
 			if (done || !on_zone || last_x < at.x0 - 20 || last_x > at.x1 + 20 || last_y < at.y0 - 20 || last_y > at.y1 + 20)
 				return 0;
-			const bool same = touch_matches(&at) && !loose;
+			const bool once = touch_one_tap(&at), same = touch_matches(&at) && !loose;
 			loose = false;
 			touch_apply(&at);
 			if (at.flags & T_SLIDE)
 				return last_x < (at.x0 + at.x1) / 2 ? INPUT_GAMEPAD_DPAD_LEFT : INPUT_GAMEPAD_DPAD_RIGHT;
-			return at.flags & T_TWICE && !same ? 0 : at.press;
+			return at.flags & T_TWICE && !same && !once ? 0 : at.press;
 		}
 	}
 	if (!finger && !speed)
@@ -239,14 +349,29 @@ static uint16_t touch_frame(void)
 	// uma lista só corre no sentido dela
 	if (lists && !(at.flags & (axis == 1 ? T_ACROSS : T_DOWN)))
 		return 0;
-	float step = !on_zone || at.w > 1000 || (axis == 2 && at.h > 600) ? 120 : axis == 1 ? at.w : at.h;
-	step = step < 44 ? 44 : step > 260 ? 260 : step;
-	const float need = went ? step : step * 0.5f;
+	const bool follows = (lists && (at.flags & (axis == 1 ? T_ACROSS : T_DOWN))) || (row && axis == 1);
+	if (!pitch) {
+		float step = !on_zone || at.w > 1000 || (axis == 2 && at.h > 600) ? 120 : axis == 1 ? at.w : at.h;
+		if (follows && touch_pitch(&at, axis))
+			step = touch_pitch(&at, axis);
+		pitch = step < 44 ? 44 : step > 320 ? 320 : step;
+	}
+	if (follows) {
+		pull_axis = axis;
+		pull_of = touch_var(&at);
+		pull = stuck ? moved * 0.25f : moved;
+		// voltou para o outro lado: a ponta ficou para trás
+		if (stuck && moved * (went & (INPUT_GAMEPAD_DPAD_RIGHT | INPUT_GAMEPAD_DPAD_DOWN) ? -1 : 1) < 0)
+			stuck = false;
+		if (stuck)
+			return 0;
+	}
+	const float need = pitch * 0.6f;
 	if (moved < need && moved > -need)
 		return 0;
 	// o conteúdo segue o dedo: puxar para a esquerda mostra o que está à direita
 	const uint16_t arrow = axis == 1 ? moved < 0 ? INPUT_GAMEPAD_DPAD_RIGHT : INPUT_GAMEPAD_DPAD_LEFT : moved < 0 ? INPUT_GAMEPAD_DPAD_DOWN : INPUT_GAMEPAD_DPAD_UP;
-	moved += moved < 0 ? need : -need;
+	moved += moved < 0 ? pitch : -pitch;
 	if (arrow != went) {
 		loose = lists;
 		if (lists)
@@ -256,5 +381,10 @@ static uint16_t touch_frame(void)
 	}
 	went = arrow;
 	touch_dragged = true;
+	if (follows) {
+		pull = moved;
+		sent = true;
+		sent_value = touch_value(&at);
+	}
 	return arrow;
 }

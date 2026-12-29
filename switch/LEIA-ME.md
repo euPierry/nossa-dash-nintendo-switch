@@ -33,7 +33,9 @@ Com o devkitPro (`switch-dev`, `deko3d`, `uam` e `switch-mbedtls`): `make`. Sem 
 ## Toque
 
 Cada tela diz onde estão as partes que respondem ao dedo enquanto se desenha, com `touch(...)`. A conta está em `../nossa-dash/toque.inc`.
-Um toque escolhe o jogo e o segundo abre; segurar abre os detalhes; arrastar corre as listas. Os botões do rodapé também são tocáveis.
+Encostar acende o que está embaixo do dedo. Arrastar leva a lista junto, com impulso ao soltar; encostar numa lista correndo só a segura. Segurar abre os detalhes, e os botões do rodapé também são tocáveis.
+
+Quantos toques abrem um jogo depende do tema (`touch_one_tap`): um no Xbox 360, no Switch 2, no Tahoe, nas grades e na Loja; dois onde o primeiro mostra alguma coisa (as fileiras de PS5, Xbox Series, SteamOS e Catálogo, os Painéis e a Estante).
 
 ## FTP
 

@@ -873,6 +873,10 @@ static void browse_open(void)
 }
 
 static int confirm = -1; // ação esperando o segundo A
+// o que o toque consulta e só aparece mais adiante
+#define STYLE theme
+static bool touch_one_tap_screen(void);
+static int *touch_focus_item(void), *touch_focus_zone(void);
 #include "toque.inc"
 #include "screens.inc"
 #include "settings.inc"
@@ -881,6 +885,11 @@ static int confirm = -1; // ação esperando o segundo A
 // ---- entrada ----
 
 static int view = HOME, under = HOME; // under: tela por baixo do menu
+
+// na Loja o toque abre uma página, que se fecha com um toque: não há o que proteger
+static bool touch_one_tap_screen(void) { return view == SHOP; }
+static int *touch_focus_item(void) { return &selected; }
+static int *touch_focus_zone(void) { return &zone; }
 static int listed = -1;               // lista que está em shown
 static bool setup, setup_covers = true, setup_boot = true;
 static int setup_step;
@@ -2616,7 +2625,11 @@ int main(void)
 			break;
 		xsdk_gpu_set_target(width, height);
 		ui_begin();
+		// com o dedo levando a fileira, a animação da troca somaria de novo o mesmo caminho
+		if (pull)
+			slide = 0;
 		draw();
+		touch_glow();
 		ui_end();
 		// copia pra tela e já limpa com o fundo pro próximo quadro
 		xsdk_gpu_resolve(address, width, height, BG);

@@ -349,21 +349,19 @@ static void programs_panels(void)
 static void covers_panels(void)
 {
 	enum { COLUMNS = 8, H = 164, STEP = 176, TOP = 134 };
-	static float scroll, open;
+	static float base, open;
 	static int was = -1;
 	const int row = selected / COLUMNS, rows = (shown_count + COLUMNS - 1) / COLUMNS;
 	if (was != selected)
 		open = was >= 0 && was / COLUMNS == row ? 0.35f : 0;
 	was = selected;
 	open += (1 - open) * 0.25f;
-	float want = scroll;
+	float want = base;
 	want = (row + 1) * STEP - want > 3 * STEP ? (row - 2) * STEP : want;
 	want = row * STEP < want ? row * STEP : want;
 	want = want > (rows - 3) * STEP ? (rows - 3) * STEP : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.3f, 2, &selected);
 	const float normal = (PANEL_W - 70) / 8.0f, wide_one = normal + (348 - normal) * open, thin = (PANEL_W - 70 - wide_one) / 7;
 	ui_clip(0, TOP - 8, 1280, 526);
 	float x = PANEL_X;

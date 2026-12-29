@@ -640,7 +640,7 @@ static void home_tahoe(void)
 		for (int k = -1; k < 7; k++) {
 			if (k + 1 >= shown_count || (k < 0 && slide >= 0))
 				continue;
-			const float x = 56 + (k + slide) * 199;
+			const float x = 56 + (k + slide) * 199 + touch_pull(1, &selected);
 			const int m = shown[((selected + 1 + k) % shown_count + shown_count) % shown_count];
 			const float alpha = x < 56 ? 1 - (56 - x) / 199 : 1;
 			if (x > 1280 || alpha <= 0.02f)
@@ -714,7 +714,7 @@ static void home_steam(void)
 	if (n < 0) {
 		nothing_here(640, 260);
 	} else {
-		const float move = slide * 224;
+		const float move = slide * 224 + touch_pull(1, &selected);
 		if (selected > 0) {
 			tile(shown[selected - 1], 48 - 224 + move, 96, 202, 276, 5, false);
 			touch(48 - 224 + move, 96, 202, 276, T_TWICE | T_FOCUS, INPUT_GAMEPAD_A, SET(zone, Z_GAMES), SET(selected, selected - 1));
@@ -807,7 +807,7 @@ static void home_ps5(void)
 		touch(cx - 28, 20, 56, 56, T_NOW, 0, SET(want_go, k[i]));
 	}
 
-	const float move = slide * 90;
+	const float move = slide * 90 + touch_pull(1, &selected);
 	ps5_doors();
 	ui_clip(ROW - 12, 80, 1280, 160);
 	for (int i = selected - 1; i <= shown_count; i++) {
@@ -918,7 +918,7 @@ static void home_xbox(void)
 	const bool lit = zone == Z_GAMES;
 	ui_text(56, 232, UI_TITLE, WHITE, 900, items[n].name);
 	ui_text(57, 275, UI_BODY, 0xC0FFFFFF, 0, played(n));
-	const float move = slide * 184;
+	const float move = slide * 184 + touch_pull(1, &selected);
 	if (selected > 0) {
 		tile(shown[selected - 1], 56 - 184 + move, 326, 168, 168, 9, false);
 		touch(56 - 184 + move, 326, 168, 168, T_TWICE | T_FOCUS, INPUT_GAMEPAD_A, SET(zone, Z_GAMES), SET(selected, selected - 1));
@@ -951,7 +951,7 @@ static void home_switch(void)
 	if (!shown_count)
 		nothing_here(640, 270);
 	const bool games = zone == Z_GAMES;
-	const float move = slide * 292;
+	const float move = slide * 292 + touch_pull(1, &selected);
 	for (int i = selected - 1; i < shown_count; i++) {
 		if (i < 0 || i == selected)
 			continue;
@@ -1118,7 +1118,7 @@ static void draw_library(void)
 		library_shelf();
 		return;
 	}
-	static float scroll;
+	static float base;
 	const Grid *g = &grids[theme];
 	const bool programs = tab == PROGRAMS;
 	const char *const title = programs ? "Programas" : lists[list_now()].name;
@@ -1190,7 +1190,7 @@ static void draw_library(void)
 	const int row = selected / g->columns, rows = (shown_count + g->columns - 1) / g->columns;
 	// a linha escolhida fica sempre inteira na tela
 	const float seen = g->bottom - g->y - 20;
-	float want = scroll;
+	float want = base;
 	if (row * g->dy < want)
 		want = row * g->dy;
 	if ((row + 1) * g->dy - want > seen + (g->dy - g->h) * 0.5f)
@@ -1198,9 +1198,7 @@ static void draw_library(void)
 	const float most = rows * g->dy - seen;
 	want = want > most ? most : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.35f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.35f, 2, &selected);
 
 	ui_clip(0, g->top, 1280, g->bottom - g->top);
 	for (int pass = 0; pass < 2; pass++)

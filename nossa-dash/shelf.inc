@@ -170,7 +170,7 @@ static void doors_shelf(void)
 {
 	enum { STEP = 236 };
 	static const uint32_t walls[HOME_PAGES] = { 0, 0xFF2F6BB0, 0xFF7A4B8F, PROGRAM_WALL };
-	static float scroll, grow;
+	static float base, grow;
 	static int was = -1, page = -1;
 	int n;
 	const Door *doors = page_doors(&n);
@@ -178,7 +178,9 @@ static void doors_shelf(void)
 	const uint32_t wall = wall_now(walls[home_page]);
 	grow = was == at && page == home_page ? grow + (1 - grow) * 0.3f : 0;
 	const float want = at > 4 ? at - 4 : 0;
-	scroll = page == home_page ? scroll + (want - scroll) * 0.3f : want;
+	if (page != home_page)
+		base = want;
+	const float scroll = glide(&base, want, 0.3f, 1, &door_sel[home_page]);
 	was = at;
 	page = home_page;
 	ui_rect(0, 0, 1280, 720, wall);
@@ -279,19 +281,17 @@ static const char *initial(char out[8], int n)
 static void boxes_shelf(uint32_t wall)
 {
 	enum { COLUMNS = 8, STEP = 172, TOP = 302, W = 116, H = 141 };
-	static float scroll, grow;
+	static float base, grow;
 	static int was = -1;
 	grow = was == selected ? grow + (1 - grow) * 0.3f : 0;
 	was = selected;
 	const int row = selected / COLUMNS, rows = (shown_count + COLUMNS - 1) / COLUMNS;
-	float want = scroll;
+	float want = base;
 	want = row * STEP > want + 2 * STEP ? (row - 2) * STEP : want;
 	want = row * STEP < want ? row * STEP : want;
 	want = want > (rows - 3) * STEP ? (rows - 3) * STEP : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.3f, 2, &selected);
 	ui_clip(0, 112, 1280, 564);
 	for (int r = 0; r < rows || r < 3; r++) {
 		const float y = TOP + r * STEP - scroll;
@@ -340,16 +340,16 @@ static void boxes_shelf(uint32_t wall)
 static void programs_shelf(void)
 {
 	enum { STEP = 238 };
-	static float scroll, grow;
+	static float base, grow;
 	static int was = -1;
 	grow = was == selected ? grow + (1 - grow) * 0.3f : 0;
 	was = selected;
-	float want = scroll;
+	float want = base;
 	want = selected > want + 4 ? selected - 4 : want;
 	want = selected < want ? selected : want;
 	want = want > shown_count - 5 ? shown_count - 5 : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
+	const float scroll = glide(&base, want, 0.3f, 1, &selected);
 	wide_title(48, 142, 1.16f, 1184, WHITE, false, "Programas");
 	for (int i = 0; i < shown_count; i++) {
 		const float x = 58 + (i - scroll) * STEP;

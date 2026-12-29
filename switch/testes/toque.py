@@ -12,6 +12,7 @@ VIZINHO = {'tahoe': ((142, 500), (300, 200)), 'steamos': ((760, 230), (300, 230)
            'switch-2': ((500, 310), (210, 310)), 'catalogo': ((480, 480), (200, 480)), 'xbox-360': ((474, 530), (474, 530)), 'paineis': ((730, 300), (400, 300)),
            'estante': ((970, 450), (600, 450))}
 VOLTA = {'xbox-360': 130, 'paineis': 100}  # a seta ao lado do nome da Loja
+UM_TOQUE = ('xbox-360', 'switch-2', 'tahoe')
 MENU_X = {'steamos': 150, 'catalogo': 150, 'xbox-360': 150, 'paineis': 150, 'estante': 150, 'ps5': 1100}
 
 
@@ -44,7 +45,11 @@ class Roteiro:
 def roteiro(estilo):
     r = Roteiro(estilo)
     outro, depois = VIZINHO[estilo]
-    r.toca(*outro); r.foto('escolheu'); r.toca(*depois); r.foto('abriu')
+    # nestes, um toque já abre; nos outros o primeiro escolhe e o segundo abre
+    r.toca(*outro); r.foto('escolheu')
+    if estilo not in UM_TOQUE:
+        r.toca(*depois)
+    r.foto('abriu')
     r.segura(*depois); r.foto('segurou'); r.aperta('2000')
     r.arrasta(outro[0] + 250, outro[1], outro[0] - 100, outro[1]); r.foto('arrastou')
     if estilo == 'xbox-360':
@@ -90,7 +95,8 @@ def roda(t, dash, saida, e, estilo):
                        capture_output=True, text=True, timeout=100)
     erros = [l for l in r.stderr.splitlines() if 'runtime error' in l or 'ERROR' in l]
     abertos = [l for l in r.stderr.splitlines() if 'abriria' in l]
-    bom = r.returncode == 0 and not erros and len(abertos) == 1
+    # o jogo do começo e, onde a grade abre com um toque, o da biblioteca depois de correr a lista
+    bom = r.returncode == 0 and not erros and len(abertos) == (1 if estilo in ('paineis', 'estante') else 2)
     print(estilo, 'ok' if bom else 'FALHOU', abertos)
     if r.returncode or erros:
         print(r.stderr[-3000:])

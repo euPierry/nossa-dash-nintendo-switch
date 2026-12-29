@@ -699,7 +699,7 @@ static void shop_top(void)
 
 static void shop_side(float bottom)
 {
-	static float scroll;
+	static float base;
 	const ShopLook *l = shop_look();
 	const float box = 82, gap = l->gap < 12 ? l->gap : 10, h = bottom - l->y - box - gap;
 	const uint32_t ink = shop_ink(), soft = STYLE == STYLE_BLOCKS ? WHITE : shop_soft();
@@ -708,13 +708,13 @@ static void shop_side(float bottom)
 	shop_panel(l->x, l->y, l->side, h);
 	ui_text(l->x + 18, l->y + 17, UI_BOLD, ink, 0, "Já no seu Switch");
 	const float top = l->y + 50, step = 74, room = h - 58, most = n * step > room ? n * step - room : 0;
-	float want = scroll;
+	float want = base;
 	if (at >= 0) {
 		want = (at + 1) * step - want > room ? (at + 1) * step - room : want;
 		want = at * step < want ? at * step : want;
 	}
 	want = want > most ? most : want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
+	const float scroll = glide(&base, want, 0.3f, 2, &shop_sel);
 	if (!n)
 		short_lines(l->x + 18, top + 25, UI_BODY, 1, soft, l->side - 30, 23, 3, ports_looked() ? "O que você baixar aparece aqui." : "Olhando o cartão...");
 	ui_clip(l->x, top, l->side, room + 2);
@@ -830,7 +830,7 @@ static void shop_board(float x, float y, float w)
 
 static void shop_row(int n, const int *row)
 {
-	static float scroll;
+	static float base;
 	const ShopLook *l = shop_look();
 	const float x0 = l->x + l->side + l->gap, step = l->wide + l->between, end = STYLE == STYLE_BLOCKS ? l->x + l->w : 1280;
 	const int at = place_of(row, n, shop_sel);
@@ -838,9 +838,7 @@ static void shop_row(int n, const int *row)
 	float want = (at - 2) * step;
 	want = want > most ? most : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.25f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.25f, 1, &shop_sel);
 	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM)
 		ui_text(x0, 424, UI_BOLD, WHITE, 0, shop_tab ? shop_tabs[shop_tab] : "Tudo na Loja");
 	if (STYLE == STYLE_SHELF)
@@ -902,7 +900,7 @@ static void draw_shop_list(int i, uint32_t mood)
 
 static void grid_side(float bottom)
 {
-	static float scroll;
+	static float base;
 	const ShopLook *l = shop_look();
 	const uint32_t ink = shop_ink(), soft = STYLE == STYLE_BLOCKS ? WHITE : shop_soft();
 	Group groups[GROUPS];
@@ -910,13 +908,13 @@ static void grid_side(float bottom)
 	const int n = shop_groups(groups, &total) + 2;
 	const float step = 46, top = l->y + 68, room = bottom - top - 10, most = (n - 1) * step > room ? (n - 1) * step - room : 0;
 	shop_panel(l->x, l->y, l->side, bottom - l->y);
-	float want = scroll;
+	float want = base;
 	if (group_at > 0) {
 		want = group_at * step - want > room ? group_at * step - room : want;
 		want = (group_at - 1) * step < want ? (group_at - 1) * step : want;
 	}
 	want = want > most ? most : want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
+	const float scroll = glide(&base, want, 0.3f, 2, &group_at);
 	const float x = l->x + 10, w = l->side - 20, r = l->r_small + 4;
 	const uint32_t back = STYLE == STYLE_SWITCH ? 0x182D2D30 : 0x2EFFFFFF, edge = STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? ACCENT : WHITE;
 	ui_round(x, l->y + 10, w, 46, r, back, back);
@@ -950,7 +948,7 @@ static int grid_columns(void) { return shop_look()->w - shop_look()->side - shop
 
 static void draw_shop_grid(int i, uint32_t mood)
 {
-	static float scroll;
+	static float base;
 	const ShopLook *l = shop_look();
 	int all[SHOP_MAX];
 	const int n = grid_shown(all), at = place_of(all, n, i), columns = grid_columns();
@@ -984,14 +982,12 @@ static void draw_shop_grid(int i, uint32_t mood)
 	const float top = l->y + 70, room = bottom - top;
 	const int rows = (n + columns - 1) / columns;
 	const float most = rows * step - (shelf ? 0 : gap) > room ? rows * step - (shelf ? 0 : gap) - room : 0;
-	float want = scroll;
+	float want = base;
 	const float y0 = at / columns * step;
 	want = y0 + ch + 20 - want > room ? y0 + ch + 20 - room : want;
 	want = y0 < want ? y0 : want;
 	want = want > most ? most : want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.3f, 2, &shop_sel);
 	ui_clip(x0 - 10, top - 8, w + 20, room + 16);
 	for (int r = 0; shelf && r < rows; r++) {
 		const float y = top + r * step + ch - scroll;

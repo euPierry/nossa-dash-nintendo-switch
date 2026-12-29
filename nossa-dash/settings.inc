@@ -422,7 +422,7 @@ static int paragraph(float x, float y, UiFont font, uint32_t argb, float w, floa
 
 static void draw_settings(void)
 {
-	static float scroll;
+	static float base;
 	static int last_section = -1;
 	build_rows();
 	const float total = place_rows();
@@ -505,10 +505,10 @@ static void draw_settings(void)
 	// ajuda da seção no espaço que sobra embaixo
 	const float seen = p->bottom - p->y;
 	if (last_section != section)
-		scroll = 0;
+		base = 0;
 	last_section = section;
 	const Row *s = &rows[row_sel];
-	float want = scroll;
+	float want = base;
 	if (in_rows) {
 		if (s->y < want + 4)
 			want = s->y;
@@ -516,9 +516,7 @@ static void draw_settings(void)
 			want = s->y + s->h - seen + 4;
 	}
 	want = total - 8 <= seen ? 0 : want > total - seen ? total - seen : want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.35f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.35f, 2, &row_sel);
 	const float margin = 10;
 	ui_clip(p->x - 20, p->y - margin, p->w + 40, seen + margin);
 	if (STYLE == STYLE_TAHOE) {

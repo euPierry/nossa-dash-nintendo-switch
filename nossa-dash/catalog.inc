@@ -224,10 +224,10 @@ static void card_ring(float x, float y, float w, float h)
 
 static void draw_tops(float y, uint32_t mood)
 {
-	static float scroll;
+	static float base;
 	const float step = 236, whole = top_count * step + (top_count == MAX_TOP ? 72 : 0) - 16, most = whole > 1184 ? whole - 1184 : 0;
 	const float want = top_sel * step > most ? most : top_sel * step;
-	scroll += (want - scroll) * 0.25f;
+	const float scroll = glide(&base, want, 0.25f, 1, &top_sel);
 	// os números primeiro, para ficarem atrás de todas as capas
 	for (int pass = 0; pass < 2; pass++)
 		for (int k = 0; k < top_count; k++) {
@@ -337,7 +337,7 @@ static void home_catalog(void)
 	const float top = mix(336, 196, down), up = down * 400, lower = 400 - up;
 	ui_clip(0, top, 1280, 670 - top);
 	if (down < 1 && shown_count) {
-		const float move = slide * 140;
+		const float move = slide * 140 + touch_pull(1, &selected);
 		ui_text(48, 348 - up, UI_BOLD, WHITE, 0, "Voltar a jogar");
 		for (int i = selected ? selected - 1 : 1; i < shown_count; i++) {
 			if (i == selected)
@@ -375,7 +375,7 @@ static void home_catalog(void)
 
 static void library_catalog(void)
 {
-	static float scroll;
+	static float base;
 	const Grid *g = &grids[STYLE_CATALOG];
 	const int n = selected < shown_count ? shown[selected] : -1;
 	still++;
@@ -391,14 +391,12 @@ static void library_catalog(void)
 
 	const int row = selected / g->columns, rows = (shown_count + g->columns - 1) / g->columns;
 	const float seen = g->bottom - g->y, most = rows * g->dy - seen;
-	float want = scroll;
+	float want = base;
 	want = (row + 1) * g->dy - want > seen ? (row + 1) * g->dy - seen : want;
 	want = row * g->dy < want ? row * g->dy : want;
 	want = want > most ? most : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.35f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.35f, 2, &selected);
 
 	ui_clip(0, g->top, 1280, g->bottom - g->top);
 	for (int i = 0; i < shown_count; i++) {

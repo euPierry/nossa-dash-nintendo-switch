@@ -446,7 +446,7 @@ static void home_blocks(void)
 static void library_blocks(void)
 {
 	enum { STEP = 164, W = 156, H = 190 };
-	static float scroll, grow;
+	static float base, grow;
 	static int lit = -1;
 	const int n = selected < shown_count ? shown[selected] : -1;
 	grow = lit == n ? grow + (1 - grow) * 0.35f : 0;
@@ -459,15 +459,13 @@ static void library_blocks(void)
 		list_row(&(ListLook){ 38, 14, 4, 6, UI_BODY, WHITE, 0xBFFFFFFF, LEAF_LOW, WHITE, 0xFF101315, false }, 120, 90);
 	// a coluna escolhida e a vizinha de cada lado ficam na tela
 	const int column = selected / 2, columns = (shown_count + 1) / 2;
-	float want = scroll;
+	float want = base;
 	want = (column + 2) * STEP - want > PAGE_W ? (column + 2) * STEP - PAGE_W : want;
 	want = (column - 1) * STEP < want ? (column - 1) * STEP : want;
 	const float most = columns * STEP - 8 - PAGE_W;
 	want = want > most ? most : want;
 	want = want < 0 ? 0 : want;
-	scroll += (want - scroll) * 0.3f;
-	if (scroll - want < 0.5f && want - scroll < 0.5f)
-		scroll = want;
+	const float scroll = glide(&base, want, 0.3f, 1, &selected);
 	for (int pass = 0; pass < 2; pass++)
 		for (int i = 0; i < shown_count; i++) {
 			const float cx = 120 + i / 2 * STEP - scroll, cy = BLOCK_Y + i % 2 * 200;
