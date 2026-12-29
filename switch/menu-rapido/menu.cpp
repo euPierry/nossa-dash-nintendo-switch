@@ -88,7 +88,7 @@ Result abreTela() {
         for (u32 q : pilhas) naPilha(q);
         rc = viSetLayerSize(&camada, L * 3 / 2, A * 3 / 2);
     }
-    if (R_SUCCEEDED(rc)) rc = viSetLayerPosition(&camada, 1920, 0);
+    if (R_SUCCEEDED(rc)) viSetLayerPosition(&camada, 0, 0);   // a camada nunca sai da tela
     if (R_SUCCEEDED(rc)) rc = nwindowCreateFromLayer(&janela, &camada);
     if (R_SUCCEEDED(rc)) rc = framebufferCreate(&quadro, &janela, L, A, PIXEL_FORMAT_RGBA_4444, 2);
     if (R_SUCCEEDED(rc)) rc = framebufferMakeLinear(&quadro);
@@ -372,11 +372,14 @@ Medidas medidas() {
 }
 
 // a camada vai para onde o desenho precisa: o menu na direita, o mostrador no canto esquerdo
-int posicao = 1920;
+constexpr int DIREITA = 1920 - L * 3 / 2;
+bool temTela;
+int posicao;
 void mover(int x) {
     if (x != posicao && R_SUCCEEDED(viSetLayerPosition(&camada, x, 0))) posicao = x;
 }
 void desenhar() {
+    if (!temTela) return;
     u32 bytes = 0;
     px = (u16*)framebufferBegin(&quadro, &bytes);
     passo = bytes / 2;
@@ -393,18 +396,8 @@ void desenhar() {
         mostrador(tema, medidas());
     }
     framebufferEnd(&quadro);
-    if (aberto == FECHADO) mover(0);
-    else if (aberto == SO_VOLUME) mover(1920 - L * 3 / 2);
+    mover(aberto == FECHADO ? 0 : DIREITA);
 }
-// o menu entra deslizando pela direita
-void deslizar() {
-    for (int i = 1; i <= 8; i++) {
-        const float t = 1 - (1 - i / 8.f) * (1 - i / 8.f);
-        mover(1920 - (int)(L * 3 / 2 * t));
-        svcSleepThread(16000000);
-    }
-}
-
 void abrir(int qual) {
     const bool pegar = qual == RAPIDO || qual == DE_ENERGIA;
     const bool estava = aberto == RAPIDO || aberto == DE_ENERGIA;
@@ -415,18 +408,15 @@ void abrir(int qual) {
         anota("abrir %d, home %x", qual, rc);
         controle(true);
         escolhido = 0;
-        mover(1920);
     }
     aberto = (decltype(aberto))qual;
     atualizar();
     desenhar();
-    if (pegar && !estava) deslizar();
 }
 void fechar() {
     if (aberto == RAPIDO || aberto == DE_ENERGIA) {
         controle(false);
         appletEndToWatchShortHomeButtonMessage();
-        mover(1920);
     }
     aberto = FECHADO;
 }
@@ -458,11 +448,11 @@ int main() {
     anota("comecou");
     Result rc = abreTela();
     anota("tela %x", rc);
-    if (R_FAILED(rc)) { fsdevCommitDevice("sdmc"); diagAbortWithResult(rc); }
     PlFontData f;
-    if (R_FAILED(plInitialize(PlServiceType_User)) || R_FAILED(plGetSharedFontByType(&f, PlSharedFontType_Standard)) ||
-        !stbtt_InitFont(&fonte, (const unsigned char*)f.address, 0))
-        diagAbortWithResult(MAKERESULT(420, 1));
+    temTela = R_SUCCEEDED(rc) && R_SUCCEEDED(plInitialize(PlServiceType_User)) &&
+              R_SUCCEEDED(plGetSharedFontByType(&f, PlSharedFontType_Standard)) &&
+              stbtt_InitFont(&fonte, (const unsigned char*)f.address, 0);
+    if (!temTela) anota("sem tela: o menu fica parado, mas o console segue");
     hidInitializeTouchScreen();
     padConfigureInput(8, HidNpadStyleSet_NpadStandard);
     PadState pad;
@@ -490,8 +480,8 @@ int main() {
         bool mexeu = false;
         while (R_SUCCEEDED(appletGetMessage(&aviso))) {
             anota("aviso %u", (unsigned)aviso);
-            if (aviso == 21) { if (aberto == RAPIDO) fechar(); else abrir(RAPIDO); }         // HOME segurado
-            else if (aviso == 23) abrir(DE_ENERGIA);                                        // desligar segurado
+            if (aviso == 21 && temTela) { if (aberto == RAPIDO) fechar(); else abrir(RAPIDO); }         // HOME segurado
+            else if (aviso == 23 && temTela) abrir(DE_ENERGIA);                                        // desligar segurado
             else if (aviso == 20 || aviso == 22) fechar();                                  // HOME ou desligar, toque curto
             else appletProcessMessage(aviso);
             mexeu = true;
