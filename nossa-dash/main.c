@@ -16,6 +16,12 @@
 
 #include <arpa/inet.h>
 
+#ifdef NOSSA_SWITCH
+// de switch/sistema_switch.h, sem trazer a libnx inteira para cá
+void porte_avisa(const char *text);
+bool instala_comecar(const char *path);
+const char *instala_aviso(void);
+#endif
 #include "chat.h"
 #include "community.h"
 #include "covers.h"
@@ -871,6 +877,19 @@ static void browse_open(void)
 	}
 	if (dot && !strcasecmp(dot, ".nro") && strlen(next) < 256)
 		launch(next);
+#ifdef NOSSA_SWITCH
+	// instalar grava no console: pede o segundo A
+	static char asked[330];
+	if (dot && !strcasecmp(dot, ".nsp")) {
+		if (strcmp(asked, next)) {
+			snprintf(asked, sizeof asked, "%s", next);
+			porte_avisa("Aperte A de novo para instalar este arquivo no cartão");
+		} else {
+			asked[0] = 0;
+			porte_avisa(instala_comecar(next) ? "Instalando" : "Já há uma instalação em andamento");
+		}
+	}
+#endif
 }
 
 static int confirm = -1; // ação esperando o segundo A
@@ -2646,6 +2665,9 @@ int main(void)
 		const char *asked = porte_abrir();
 		if (asked)
 			open_program(asked);
+		const char *installed = instala_aviso();
+		if (installed)
+			porte_avisa(installed);
 #endif
 		slide *= 0.74f;
 		menu_slide *= 0.70f;

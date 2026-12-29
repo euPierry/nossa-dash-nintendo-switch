@@ -7,6 +7,9 @@
 void porte_encerra(void);
 // Uma frase para a pessoa, mostrada no próximo quadro.
 void porte_avisa(const char *text);
+// instala_switch.c: um .nsp do cartão, em segundo plano
+bool instala_comecar(const char *path); // false: já há uma instalação
+const char *instala_aviso(void);        // o que contar na tela, ou NULL
 // Chamar a cada quadro.
 void porte_acordado(void);
 
