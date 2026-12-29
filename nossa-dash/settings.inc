@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, WHO, COMMUNITY, DETAILS, SHOP, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, WHO, COMMUNITY, DETAILS, SHOP, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON, ACTIONS }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles",
 	"Armazenamento", "Sobre" };
@@ -712,9 +712,9 @@ static void draw_files(void)
 	if (pick)
 		hints((const Hint[]){ { "A", STEAMY ? "ESCOLHER" : "Escolher" }, { "B", STEAMY ? "VOLTAR" : "Voltar" } }, 2, NULL);
 	else if (STEAMY)
-		hints((const Hint[]){ { "A", "ABRIR" }, { "B", "VOLTAR" } }, 2, NULL);
+		hints((const Hint[]){ { "A", "ABRIR" }, { "X", "AÇÕES" }, { "B", "VOLTAR" } }, 3, NULL);
 	else
-		hints((const Hint[]){ { "A", "Abrir" }, { "B", "Voltar" } }, 2, NULL);
+		hints((const Hint[]){ { "A", "Abrir" }, { "X", "Ações" }, { "B", "Voltar" } }, 3, NULL);
 }
 
 // ---- avisos por cima de tudo ----

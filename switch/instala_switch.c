@@ -318,6 +318,11 @@ static void *run(void *unused)
 	return NULL;
 }
 
+bool porte_arquivo_grande(const char *path, long long size)
+{
+	return R_SUCCEEDED(fsdevCreateFile(porte_caminho(path), (size_t)size, FsCreateOption_BigFile));
+}
+
 bool instala_comecar(const char *path)
 {
 	if (busy)

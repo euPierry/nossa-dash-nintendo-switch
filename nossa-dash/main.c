@@ -1161,6 +1161,8 @@ enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_APPS, TAB_THEMES, TAB_MINE, SHOP_T
 #include "themes.inc"
 #include "shop.inc"
 
+#include "arquivos.inc"
+
 static void edit_choice(int item)
 {
 	const Item *it = &items[item];
@@ -1211,7 +1213,10 @@ static void input_keys(uint16_t pressed, int dx, int dy)
 		key_upper = !key_upper;
 	if (pressed & INPUT_GAMEPAD_B)
 		view = under;
-	if ((pressed & INPUT_GAMEPAD_START) && keys_for != KEYS_NAME) {
+	if ((pressed & INPUT_GAMEPAD_START) && keys_for == KEYS_FILE) {
+		view = under;
+		file_named();
+	} else if ((pressed & INPUT_GAMEPAD_START) && keys_for != KEYS_NAME) {
 		view = under;
 		keys_done();
 	} else if (pressed & INPUT_GAMEPAD_START) {
@@ -1277,7 +1282,7 @@ static void who_frame(void)
 
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : POWER_ITEMS;
+	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : view == ACTIONS ? ACT_ITEMS : POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -1289,7 +1294,9 @@ static void input_panel(uint16_t pressed, int dy)
 	}
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
-	if (view == MENU) {
+	if (view == ACTIONS) {
+		file_choice();
+	} else if (view == MENU) {
 		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
@@ -1854,6 +1861,10 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 
 static void input_files(uint16_t pressed, int dx, int dy)
 {
+	if (files_back >= 0) {
+		under = files_back;
+		files_back = -1;
+	}
 	const int move = dy + dx * 10;
 	if (file_count && move) {
 		file_sel += move;
@@ -1861,6 +1872,10 @@ static void input_files(uint16_t pressed, int dx, int dy)
 	}
 	if (pressed & INPUT_GAMEPAD_A)
 		browse_open();
+	if (pressed & INPUT_GAMEPAD_X) {
+		file_menu_open();
+		return;
+	}
 	if (picked[0]) {
 		toast(cover_set(edit_path, pick == 1 ? ART_COVER : ART_BANNER, picked) ? "Preparando a imagem..." : "Espere a outra imagem terminar");
 		picked[0] = 0;
@@ -2445,7 +2460,11 @@ static void draw(void)
 		draw_library();
 	else
 		draw_home();
-	if (view == MENU) {
+	if (view == ACTIONS) {
+		static const char *const names[ACT_ITEMS] = { "Copiar", "Recortar", "Colar aqui", "Nova pasta", "Renomear", "Apagar", "Cancelar" };
+		static const UiIcon icons[ACT_ITEMS] = { ICON_FILE, ICON_FILE_GEAR, ICON_DOWNLOAD, ICON_FOLDER, ICON_KEYBOARD, ICON_CLOSE, ICON_CLOSE };
+		draw_panel(acting[0] ? strrchr(acting, '\\') + 1 : "Arquivos", names, icons, ACT_ITEMS);
+	} else if (view == MENU) {
 		draw_panel("Nossa Dash", menu_items, menu_icons, MENU_ITEMS);
 	} else if (view == POWER) {
 		draw_panel("Energia", power_items, power_icons, POWER_ITEMS);
@@ -2654,6 +2673,7 @@ int main(void)
 		if (wanted_list() != listed)
 			relist(false);
 		check_details();
+		file_check();
 
 		const char *run = ftp_run_wanted();
 		if (run) {

@@ -343,3 +343,8 @@ bool system_battery(int *percent, bool *charging)
 	*charging = true;
 	return true;
 }
+
+bool instala_comecar(const char *path) { (void)path; return false; }
+const char *instala_aviso(void) { return 0; }
+void porte_avisa(const char *text) { (void)text; }
+bool porte_arquivo_grande(const char *path, long long size) { (void)path, (void)size; return false; }
