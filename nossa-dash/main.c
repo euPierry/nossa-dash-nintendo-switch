@@ -21,6 +21,7 @@
 void porte_avisa(const char *text);
 bool instala_comecar(const char *path);
 const char *instala_aviso(void);
+int instala_progresso(void);
 #endif
 #include "chat.h"
 #include "community.h"
@@ -2551,6 +2552,9 @@ static void draw(void)
 		draw_trial_bar();
 #ifdef NOSSA_SWITCH
 	draw_pausado();
+#endif
+#ifdef NOSSA_SWITCH
+	draw_install();
 #endif
 	draw_toast();
 	draw_ftp();

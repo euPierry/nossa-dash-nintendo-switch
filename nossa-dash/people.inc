@@ -11,6 +11,27 @@ static void toast(const char *s)
 	toast_frames = 210;
 }
 
+#ifdef NOSSA_SWITCH
+// a barra da instalação, por cima de qualquer tela
+static void draw_install(void)
+{
+	const int percent = instala_progresso();
+	if (percent < 0)
+		return;
+	const float w = 560, h = 58, x = 640 - w / 2, y = 6;
+	ui_shadow(x, y + 6, w, h, 18, 24, 0x90000000);
+	ui_round(x, y, w, h, 18, 0xF4101418, 0xF4101418);
+	ui_border(x, y, w, h, 18, 1, 0x50FFFFFF);
+	char text[32];
+	snprintf(text, sizeof text, "Instalando... %d%%", percent > 100 ? 100 : percent);
+	centered(640, y + 9, UI_SMALL, WHITE, 0, text);
+	ui_round(x + 20, y + 36, w - 40, 10, 5, 0x40FFFFFF, 0x40FFFFFF);
+	const float full = (w - 40) * (percent > 100 ? 100 : percent) / 100.0f;
+	if (full >= 10)
+		ui_round(x + 20, y + 36, full, 10, 5, ACCENT, ACCENT);
+}
+#endif
+
 static void draw_toast(void)
 {
 	if (toast_frames <= 0)

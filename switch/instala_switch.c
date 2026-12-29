@@ -27,6 +27,14 @@ static void say(const char *format, const char *what, int n)
 	pthread_mutex_unlock(&lock);
 }
 
+// para a barra: a porcentagem, ou -1 sem instalação
+static volatile int progress;
+
+int instala_progresso(void)
+{
+	return busy ? progress : -1;
+}
+
 const char *instala_aviso(void)
 {
 	static char out[sizeof said];
@@ -45,10 +53,20 @@ typedef struct {
 	NcmContentMetaDatabase db;
 	u8 *part;
 	u64 done, total;
-	int shown;
-	NcmContentId added[NSP_MAX]; // o que esta instalação gravou, para desfazer se parar no meio
-	int added_count;
+	// por arquivo do índice: a soma dele, se esta instalação o gravou e se algum título ficou com ele
+	u8 sums[NSP_MAX][SHA256_HASH_SIZE];
+	bool added[NSP_MAX], had[NSP_MAX], used[NSP_MAX];
+	int logged;
 } Job;
+
+// tickets e certificados, guardados quando a leitura passa por eles
+enum { TICKETS = 16, TICKET_MAX = 0x1000 };
+static struct {
+	u8 data[TICKET_MAX];
+	size_t size;
+	int file;
+} kept[TICKETS];
+static int kept_count;
 
 // o contador do AES-CTR: 8 bytes do arquivo e a posição (em blocos de 16) do byte dentro do .nca
 static void ncz_crypt(const uint8_t key[16], const uint8_t counter[8], uint64_t at, uint8_t *data, size_t n)
@@ -63,44 +81,48 @@ static void ncz_crypt(const uint8_t key[16], const uint8_t counter[8], uint64_t 
 	aes128CtrCrypt(&aes, data, data, n);
 }
 
-// Grava um conteúdo. hash == NULL só para a ficha, cujo nome é o começo da própria soma.
-static const char *put(Job *j, const NspFile *from, const NcmContentId *id, const u8 *hash)
+// Grava o conteúdo do arquivo i e confere com o nome dele, que é o começo da soma do .nca.
+static const char *put(Job *j, const NspFile *files, int i)
 {
 	static Ncz ncz;
+	const NspFile *from = &files[i];
+	NcmContentId id;
+	if (!nsp_id(from->name, id.c))
+		return "Este arquivo tem um nome de conteúdo que não entendo";
+	const u64 before = j->done;
 	bool have = false;
-	if (R_SUCCEEDED(ncmContentStorageHas(&j->storage, &have, id)) && have) {
+	if (R_SUCCEEDED(ncmContentStorageHas(&j->storage, &have, &id)) && have) {
+		j->had[i] = true;
 		j->done += from->size;
 		return NULL;
 	}
 	const bool packed = nsp_ends(from->name, ".ncz");
 	u64 size = from->size;
-	const u64 before = j->done;
 	if (packed) {
-		if (!ncz_open(&ncz, j->in, from->at, from->size, ncz_crypt) || !ncz_start(&ncz, from->at, from->size)) {
+		if (!ncz_open(&ncz, j->in, from->at, from->size, ncz_crypt)) {
 			ncz_close(&ncz);
 			return "Não consegui ler este conteúdo comprimido (.ncz)";
 		}
 		size = ncz.size;
 	}
+	const char *why = NULL;
 	NcmPlaceHolderId hold;
-	if (R_FAILED(ncmContentStorageGeneratePlaceHolderId(&j->storage, &hold)) || (!packed && fseeko(j->in, (off_t)from->at, SEEK_SET))) {
+	if (R_FAILED(ncmContentStorageGeneratePlaceHolderId(&j->storage, &hold)) || (!packed && fseeko(j->in, (off_t)from->at, SEEK_SET)))
+		why = "Não consegui começar a gravar";
+	else if (R_FAILED(ncmContentStorageCreatePlaceHolder(&j->storage, &id, &hold, (s64)size)))
+		why = "Não há espaço no cartão";
+	if (why) {
 		if (packed)
 			ncz_close(&ncz);
-		return "Não consegui começar a gravar";
-	}
-	if (R_FAILED(ncmContentStorageCreatePlaceHolder(&j->storage, id, &hold, (s64)size))) {
-		if (packed)
-			ncz_close(&ncz);
-		return "Não há espaço no cartão";
+		return why;
 	}
 	Sha256Context sha;
 	sha256ContextCreate(&sha);
-	const char *why = NULL;
 	for (u64 at = 0; !why && at < size;) {
 		const size_t n = size - at < PART ? (size_t)(size - at) : PART;
 		if (work_closing())
 			why = "A instalação parou porque a dash ia sair";
-		else if ((packed ? ncz_read(&ncz, from->at, from->size, j->part, n) : fread(j->part, 1, n, j->in)) != n)
+		else if ((packed ? ncz_read(&ncz, j->part, n) : fread(j->part, 1, n, j->in)) != n)
 			why = "Não consegui ler o arquivo";
 		else if (R_FAILED(ncmContentStorageWritePlaceHolder(&j->storage, &hold, at, j->part, n)))
 			why = "Não consegui gravar. Veja o espaço no cartão";
@@ -108,25 +130,24 @@ static const char *put(Job *j, const NspFile *from, const NcmContentId *id, cons
 			sha256ContextUpdate(&sha, j->part, n);
 			at += n;
 			j->done = before + (u64)((double)from->size * at / size);
-			const int percent = (int)(j->done * 100 / (j->total ? j->total : 1));
-			if (percent >= j->shown + 5) {
-				j->shown = percent;
-				say("%s: %d%%", "Instalando", percent);
+			progress = (int)(j->done * 100 / (j->total ? j->total : 1));
+			if (progress >= j->logged + 5) {
+				j->logged = progress;
+				xsdk_log_write("instalar: %d%%", j->logged);
 			}
 		}
 	}
 	if (packed)
 		ncz_close(&ncz);
-	u8 sum[SHA256_HASH_SIZE];
-	sha256ContextGetHash(&sha, sum);
-	if (!why && (hash ? memcmp(sum, hash, sizeof sum) : memcmp(sum, id->c, sizeof id->c)))
+	sha256ContextGetHash(&sha, j->sums[i]);
+	if (!why && memcmp(j->sums[i], id.c, sizeof id.c))
 		why = "O arquivo está corrompido: a conferência não bateu";
-	if (!why && R_FAILED(ncmContentStorageRegister(&j->storage, id, &hold)))
+	if (!why && R_FAILED(ncmContentStorageRegister(&j->storage, &id, &hold)))
 		why = "O sistema não aceitou o conteúdo";
 	if (why)
 		ncmContentStorageDeletePlaceHolder(&j->storage, &hold);
 	else
-		j->added[j->added_count++] = *id;
+		j->added[i] = true;
 	return why;
 }
 
@@ -163,26 +184,24 @@ static size_t read_cnmt(Job *j, const NcmContentId *id, u8 *out)
 }
 
 // Os tickets que vêm no .nsp vão para o sistema do mesmo jeito que o instalador dele faz.
-static bool import_tickets(Job *j, const NspFile *files, int count)
+static bool import_tickets(const NspFile *files)
 {
 	bool ok = true;
 	Service es;
-	for (int i = 0; ok && i < count; i++) {
-		if (!nsp_ends(files[i].name, ".tik"))
+	for (int i = 0; ok && i < kept_count; i++) {
+		const char *name = files[kept[i].file].name;
+		if (!nsp_ends(name, ".tik"))
 			continue;
-		char cert[sizeof files[i].name + 2];
-		snprintf(cert, sizeof cert, "%.*s.cert", (int)strlen(files[i].name) - 4, files[i].name);
+		char cert[128];
+		snprintf(cert, sizeof cert, "%.*s.cert", (int)strlen(name) - 4, name);
 		int k = 0;
-		while (k < count && strcasecmp(files[k].name, cert))
+		while (k < kept_count && strcasecmp(files[kept[k].file].name, cert))
 			k++;
-		static u8 tik[0x1000], chain[0x1000];
-		ok = k < count && files[i].size <= sizeof tik && files[k].size <= sizeof chain && !fseeko(j->in, (off_t)files[i].at, SEEK_SET) &&
-			fread(tik, 1, files[i].size, j->in) == files[i].size && !fseeko(j->in, (off_t)files[k].at, SEEK_SET) &&
-			fread(chain, 1, files[k].size, j->in) == files[k].size && R_SUCCEEDED(smGetService(&es, "es"));
+		ok = k < kept_count && R_SUCCEEDED(smGetService(&es, "es"));
 		if (ok) {
 			ok = R_SUCCEEDED(serviceDispatch(&es, 1,
 				.buffer_attrs = { SfBufferAttr_HipcMapAlias | SfBufferAttr_In, SfBufferAttr_HipcMapAlias | SfBufferAttr_In },
-				.buffers = { { tik, files[i].size }, { chain, files[k].size } }));
+				.buffers = { { kept[i].data, kept[i].size }, { kept[k].data, kept[k].size } }));
 			serviceClose(&es);
 		}
 	}
@@ -226,19 +245,15 @@ bool instala_registro(u64 app)
 	return R_SUCCEEDED(r);
 }
 
-// Um título: a ficha, os conteúdos dela, a entrada no banco e o registro.
-static const char *install_title(Job *j, const NspFile *files, int count, const NspFile *meta)
+// Um título: a ficha (já gravada), os conteúdos dela, a entrada no banco e o registro.
+static const char *install_title(Job *j, const NspFile *files, int count, int meta)
 {
 	NcmContentId meta_id;
-	if (!nsp_id(meta->name, meta_id.c))
-		return "Este .nsp tem um nome de conteúdo que não entendo";
-	const char *why = put(j, meta, &meta_id, NULL);
-	if (why)
-		return why;
+	nsp_id(files[meta].name, meta_id.c);
 	static u8 c[CNMT_MAX], data[CNMT_MAX];
 	const size_t n = read_cnmt(j, &meta_id, c);
 	if (!cnmt_ok(c, n))
-		return "Não consegui ler a ficha deste .nsp";
+		return "Não consegui ler a ficha deste arquivo";
 	const u64 title = le64(c);
 	const u32 version = le32(c + 8);
 	const u8 type = c[0xC];
@@ -249,10 +264,13 @@ static const char *install_title(Job *j, const NspFile *files, int count, const 
 	size_t at = sizeof *head;
 	memcpy(data + at, c + CNMT_HEADER, ext);
 	at += ext;
-	NcmContentInfo own = { .content_id = meta_id, .size_low = (u32)meta->size, .size_high = (u8)(meta->size >> 32), .content_type = NcmContentType_Meta };
+	NcmContentInfo own = { .content_id = meta_id, .size_low = (u32)files[meta].size, .size_high = (u8)(files[meta].size >> 32), .content_type = NcmContentType_Meta };
 	memcpy(data + at, &own, sizeof own);
 	at += sizeof own;
 	int stored = 1;
+	static int mine[NSP_MAX];
+	int mine_count = 0;
+	mine[mine_count++] = meta;
 	for (size_t i = 0; i < contents; i++) {
 		const u8 *one = list + i * CNMT_CONTENT;
 		NcmContentInfo info;
@@ -261,52 +279,77 @@ static const char *install_title(Job *j, const NspFile *files, int count, const 
 			continue;
 		int k = 0;
 		u8 id[16];
-		while (k < count && !(nsp_id(files[k].name, id) && !memcmp(id, info.content_id.c, 16)))
+		while (k < count && !((nsp_ends(files[k].name, ".nca") || nsp_ends(files[k].name, ".ncz")) && nsp_id(files[k].name, id) &&
+			!memcmp(id, info.content_id.c, 16)))
 			k++;
-		if (k == count || !(nsp_ends(files[k].name, ".nca") || nsp_ends(files[k].name, ".ncz")))
+		if (k == count)
 			return "Falta um conteúdo dentro do arquivo";
-		why = put(j, &files[k], &info.content_id, one);
-		if (why)
-			return why;
+		if (!j->had[k] && memcmp(j->sums[k], one, SHA256_HASH_SIZE))
+			return "O arquivo está corrompido: a conferência não bateu";
+		mine[mine_count++] = k;
 		memcpy(data + at, &info, sizeof info);
 		at += sizeof info;
 		stored++;
 	}
 	const size_t rest = metas * CNMT_META + (type == NcmContentMetaType_Patch ? le32(c + CNMT_HEADER + 0xC) : 0);
 	if (at + rest > sizeof data)
-		return "A ficha deste .nsp é grande demais";
+		return "A ficha deste arquivo é grande demais";
 	memcpy(data + at, list + contents * CNMT_CONTENT, rest);
 	at += rest;
 	*head = (NcmContentMetaHeader){ .extended_header_size = (u16)ext, .content_count = (u16)stored, .content_meta_count = (u16)metas, .attributes = c[0x14] };
 
-	if (!import_tickets(j, files, count))
-		return "O sistema não aceitou o ticket deste .nsp";
+	if (!import_tickets(files))
+		return "O sistema não aceitou o ticket deste arquivo";
 	const NcmContentMetaKey key = { .id = title, .version = version, .type = type, .install_type = NcmContentInstallType_Full };
 	if (R_FAILED(ncmContentMetaDatabaseSet(&j->db, &key, data, at)) || R_FAILED(ncmContentMetaDatabaseCommit(&j->db)))
 		return "Não consegui registrar o conteúdo";
-	j->added_count = 0; // a partir daqui o banco aponta para eles
+	for (int i = 0; i < mine_count; i++) // a partir daqui o banco aponta para eles
+		j->used[mine[i]] = true;
 	// de quem é: o próprio aplicativo, ou o que a atualização e o extra dizem na ficha
 	const u64 app = type == NcmContentMetaType_Application ? title : le64(c + CNMT_HEADER);
 	return instala_registro(app) ? NULL : "Gravou, mas não entrou na lista de jogos. Tente instalar de novo";
 }
 
-static const char *install(Job *j)
+static const NspFile *ordering;
+static int by_position(const void *a, const void *b)
 {
-	static NspFile files[NSP_MAX];
-	const int count = nsp_index(j->in, files);
-	if (count < 0)
-		return "Este arquivo não é um .nsp inteiro";
+	const u64 x = ordering[*(const int *)a].at, y = ordering[*(const int *)b].at;
+	return x < y ? -1 : x > y;
+}
+
+// Uma passada só, do começo ao fim: num servidor que não entrega pedaços, voltar atrás seria baixar tudo de novo.
+static const char *install(Job *j, const NspFile *files, int count)
+{
+	static int order[NSP_MAX];
 	int metas = 0;
+	kept_count = 0;
 	for (int i = 0; i < count; i++) {
+		order[i] = i;
 		if (nsp_ends(files[i].name, ".nca") || nsp_ends(files[i].name, ".ncz"))
 			j->total += files[i].size;
 		metas += nsp_ends(files[i].name, ".cnmt.nca");
 	}
 	if (!metas)
-		return "Este .nsp não tem nada para instalar";
+		return "Este arquivo não tem nada para instalar";
+	ordering = files;
+	qsort(order, (size_t)count, sizeof *order, by_position);
+	for (int o = 0; o < count; o++) {
+		const int i = order[o];
+		if (nsp_ends(files[i].name, ".nca") || nsp_ends(files[i].name, ".ncz")) {
+			const char *why = put(j, files, i);
+			if (why)
+				return why;
+		} else if ((nsp_ends(files[i].name, ".tik") || nsp_ends(files[i].name, ".cert")) && kept_count < TICKETS) {
+			if (files[i].size > TICKET_MAX || fseeko(j->in, (off_t)files[i].at, SEEK_SET) ||
+				fread(kept[kept_count].data, 1, files[i].size, j->in) != files[i].size)
+				return "Não consegui ler o ticket";
+			kept[kept_count].size = files[i].size;
+			kept[kept_count++].file = i;
+		}
+	}
 	for (int i = 0; i < count; i++)
 		if (nsp_ends(files[i].name, ".cnmt.nca")) {
-			const char *why = install_title(j, files, count, &files[i]);
+			const char *why = install_title(j, files, count, i);
 			if (why)
 				return why;
 		}
@@ -332,12 +375,22 @@ static void *run(void *unused)
 		ncm = R_SUCCEEDED(ncmInitialize());
 		storage = ncm && R_SUCCEEDED(ncmOpenContentStorage(&j.storage, STORAGE));
 		db = storage && R_SUCCEEDED(ncmOpenContentMetaDatabase(&j.db, STORAGE));
-		if (db)
-			why = install(&j);
+		if (db) {
+			static NspFile files[NSP_MAX];
+			// restos de uma instalação que foi interrompida
+			ncmContentStorageCleanupAllPlaceHolder(&j.storage);
+			say("%s", "Abrindo o arquivo...", 0);
+			const int count = nsp_index(j.in, files);
+			why = count < 0 ? "Este arquivo não é um .nsp inteiro" : install(&j, files, count);
+			// o que foi gravado e nenhum título usa: diferenças, sobras ou uma instalação que parou
+			for (int i = 0; i < count; i++) {
+				NcmContentId id;
+				if (j.added[i] && !j.used[i] && nsp_id(files[i].name, id.c))
+					ncmContentStorageDelete(&j.storage, &id);
+			}
+		}
 	}
-	for (int i = 0; why && i < j.added_count; i++)
-		ncmContentStorageDelete(&j.storage, &j.added[i]);
-	xsdk_log_write("instalar: %s", why ? why : "pronto");
+	xsdk_log_write("instalar: %s%s", why ? why : "pronto", web_no_range ? " (servidor sem Range)" : "");
 	say("%s", why ? why : "Instalado. O jogo aparece na lista em instantes", 0);
 	if (db)
 		ncmContentMetaDatabaseClose(&j.db);
@@ -367,6 +420,7 @@ bool instala_comecar(const char *path)
 	if (busy)
 		return false;
 	busy = true;
+	progress = 0;
 	snprintf(file, sizeof file, "%s", path);
 	xsdk_log_write("instalar: %s", path + (strlen(path) > 120 ? strlen(path) - 120 : 0));
 	pthread_attr_t attr;

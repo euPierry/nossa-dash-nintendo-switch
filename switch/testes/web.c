@@ -2,6 +2,8 @@
 #include <assert.h>
 #include "../web.h"
 
+bool work_closing(void) { return false; }
+
 static unsigned char want(uint64_t i) { return (unsigned char)(i * 31 + (i >> 11)); }
 
 static void check(FILE *f, long at, size_t n)
@@ -33,6 +35,11 @@ int main(int argc, char **argv)
 	check(f, 2999000, 1000); // um salto grande para a frente
 	check(f, 100, 5000);     // e de volta
 	check(f, 5200, 2000000);
+	fclose(f);
+	f = web_file(e[game].url);
+	assert(f && !setvbuf(f, NULL, _IOFBF, 0x40000));
+	for (long at = 0; at + 300000 < 3000000; at += 300000 - 1000)
+		check(f, at, 300000);
 	fclose(f);
 	assert(!web_file("http://127.0.0.1:1/nada") && web_list("http://127.0.0.1:1/", e, 16) < 0);
 	puts("web ok");

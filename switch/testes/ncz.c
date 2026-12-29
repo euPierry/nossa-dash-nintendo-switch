@@ -77,9 +77,9 @@ static void check(int exponent)
 	fputs("sobra do nsz", f);
 
 	Ncz z;
-	assert(ncz_open(&z, f, 33, length, crypt) && z.size == TOTAL && ncz_start(&z, 33, length));
+	assert(ncz_open(&z, f, 33, length, crypt) && z.size == TOTAL);
 	size_t at = 0;
-	for (size_t n, step = 1; (n = ncz_read(&z, 33, length, out + at, step)) > 0; at += n, step = step * 3 + 1)
+	for (size_t n, step = 1; (n = ncz_read(&z, out + at, step)) > 0; at += n, step = step * 3 + 1)
 		;
 	assert(at == TOTAL && !memcmp(out, nca, TOTAL));
 	ncz_close(&z);

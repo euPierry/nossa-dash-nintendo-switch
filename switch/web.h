@@ -14,8 +14,9 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include "../nossa-dash/work.h"
 
-enum { WEB_URL = 1024, WEB_BUF = 0x10000, WEB_SKIP = 1 << 20, WEB_PAGE = 1 << 20 };
+enum { WEB_WINDOW = 0x80000, WEB_URL = 1024, WEB_BUF = 0x10000, WEB_SKIP = 1 << 20, WEB_PAGE = 1 << 20 };
 
 typedef struct {
 	char url[WEB_URL];
@@ -25,8 +26,12 @@ typedef struct {
 	uint64_t size;   // 0: ainda não se sabe
 	char buf[WEB_BUF];
 	size_t have, used;
+	bool whole; // este servidor não entrega pedaços
 	char start[WEB_BUF]; // o começo do arquivo: o índice do .nsp vai e volta nele
 	size_t kept;
+	// o que acabou de passar, para voltar um pouco sem pedir de novo: o FILE lê adiantado
+	char window[WEB_WINDOW];
+	size_t valid; // quantos bytes antes de stream estão aqui
 } Web;
 
 typedef struct {
@@ -34,6 +39,8 @@ typedef struct {
 	char url[WEB_URL];
 	bool folder;
 } WebEntry;
+
+static bool web_no_range; // o último servidor mandou o arquivo desde o começo quando pedimos um pedaço
 
 // "http://máquina:porta/caminho" em pedaços
 static inline bool web_split(const char *url, char host[128], char port[8], const char **path)
@@ -74,6 +81,8 @@ static inline int web_request(Web *w, uint64_t from, uint64_t *length, uint64_t 
 	if (w->fd >= 0) {
 		setsockopt(w->fd, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
 		setsockopt(w->fd, SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof wait);
+		const int room = 0x40000; // o padrão do Switch é pequeno e deixa o download lento
+		setsockopt(w->fd, SOL_SOCKET, SO_RCVBUF, &room, sizeof room);
 	}
 	const bool linked = w->fd >= 0 && connect(w->fd, a->ai_addr, a->ai_addrlen) == 0;
 	freeaddrinfo(a);
@@ -128,15 +137,30 @@ static inline ssize_t web_body(Web *w, char *out, size_t n)
 	return w->fd < 0 ? -1 : recv(w->fd, out, n, 0);
 }
 
+// bytes que acabaram de chegar pela conexão
+static inline void web_passed(Web *w, const char *data, size_t n)
+{
+	for (size_t done = 0; done < n;) {
+		const size_t to = (size_t)((w->stream + done) % WEB_WINDOW);
+		const size_t part = n - done < WEB_WINDOW - to ? n - done : WEB_WINDOW - to;
+		memcpy(w->window + to, data + done, part);
+		done += part;
+	}
+	w->stream += n;
+	w->valid = w->valid + n < WEB_WINDOW ? w->valid + n : WEB_WINDOW;
+}
+
 static inline bool web_skip(Web *w, uint64_t n)
 {
 	static _Thread_local char waste[0x4000];
 	while (n) {
+		if (work_closing())
+			return false;
 		const ssize_t r = web_body(w, waste, n < sizeof waste ? (size_t)n : sizeof waste);
 		if (r <= 0)
 			return false;
 		n -= (uint64_t)r;
-		w->stream += (uint64_t)r;
+		web_passed(w, waste, (size_t)r);
 	}
 	return true;
 }
@@ -146,6 +170,7 @@ static inline bool web_open_at(Web *w, uint64_t at)
 {
 	uint64_t length, total;
 	const int code = web_request(w, at, &length, &total);
+	w->valid = 0;
 	if (code == 206) {
 		w->stream = at;
 		if (total)
@@ -154,6 +179,8 @@ static inline bool web_open_at(Web *w, uint64_t at)
 	}
 	if (code != 200)
 		return false;
+	if (at)
+		w->whole = web_no_range = true;
 	w->stream = 0;
 	if (length)
 		w->size = length;
@@ -175,14 +202,24 @@ static inline ssize_t web_read(void *cookie, char *out, size_t n)
 		return (ssize_t)n;
 	}
 	for (int tries = 0; tries < 3; tries++) {
-		if (w->fd >= 0 && w->at > w->stream && w->at - w->stream <= WEB_SKIP)
+		// sem pedaços, seguir na mesma conexão é sempre melhor que recomeçar
+		if (w->at < w->stream && w->stream - w->at <= w->valid) {
+			const size_t from = (size_t)(w->at % WEB_WINDOW);
+			size_t part = (size_t)(w->stream - w->at);
+			part = part < WEB_WINDOW - from ? part : WEB_WINDOW - from;
+			part = part < n ? part : n;
+			memcpy(out, w->window + from, part);
+			w->at += part;
+			return (ssize_t)part;
+		}
+		if (w->fd >= 0 && w->at > w->stream && (w->whole || w->at - w->stream <= WEB_SKIP))
 			web_skip(w, w->at - w->stream);
 		if ((w->fd < 0 || w->stream != w->at) && !web_open_at(w, w->at))
 			continue;
 		const ssize_t r = web_body(w, out, n);
 		if (r > 0) {
 			w->at += (uint64_t)r;
-			w->stream += (uint64_t)r;
+			web_passed(w, out, (size_t)r);
 			return r;
 		}
 		close(w->fd); // caiu no meio: liga de novo de onde parou
@@ -219,6 +256,7 @@ static inline FILE *web_file(const char *url)
 	if (!w)
 		return NULL;
 	w->fd = -1;
+	web_no_range = false;
 	snprintf(w->url, sizeof w->url, "%s", url);
 	if (!web_open_at(w, 0) || !w->size) {
 		web_close(w);
@@ -228,8 +266,8 @@ static inline FILE *web_file(const char *url)
 		const ssize_t r = web_body(w, w->start + w->kept, sizeof w->start - w->kept);
 		if (r <= 0)
 			break;
+		web_passed(w, w->start + w->kept, (size_t)r);
 		w->kept += (size_t)r;
-		w->stream += (uint64_t)r;
 	}
 	const cookie_io_functions_t io = { .read = web_read, .seek = web_seek, .close = web_close };
 	FILE *f = fopencookie(w, "rb", io);

@@ -384,6 +384,7 @@ int saves_backups(const SaveItem *save, SaveBackup *out, int max)
 }
 const char *saves_guardar(const SaveItem *save) { (void)save; return NULL; }
 const char *saves_restaurar(const SaveItem *save, const char *backup) { (void)save; (void)backup; return NULL; }
+int instala_progresso(void) { return getenv("PORTE_BARRA") ? atoi(getenv("PORTE_BARRA")) : -1; }
 bool instala_comecar(const char *path) { (void)path; return false; }
 const char *instala_aviso(void) { return 0; }
 void porte_avisa(const char *text) { (void)text; }

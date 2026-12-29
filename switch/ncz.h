@@ -23,6 +23,7 @@ typedef struct {
 typedef struct {
 	FILE *in;
 	NczCrypt crypt;
+	uint8_t header[NCZ_HEADER]; // os primeiros bytes, guardados: a leitura não volta atrás
 	NczSection sections[NCZ_SECTIONS];
 	int count;
 	uint64_t at, size; // posição e tamanho no .nca
@@ -71,9 +72,8 @@ static inline bool ncz_open(Ncz *z, FILE *in, uint64_t at, uint64_t length, NczC
 	z->crypt = crypt;
 	z->left = length;
 	uint8_t head[16], s[64];
-	if (length < NCZ_HEADER + 16 || fseeko(in, (off_t)(at + NCZ_HEADER), SEEK_SET))
+	if (length < NCZ_HEADER + 16 || fseeko(in, (off_t)at, SEEK_SET) || !ncz_get(z, z->header, NCZ_HEADER))
 		return false;
-	z->left -= NCZ_HEADER;
 	if (!ncz_get(z, head, 16) || memcmp(head, "NCZSECTN", 8))
 		return false;
 	const uint64_t count = ncz_le(head + 8, 8);
@@ -97,7 +97,6 @@ static inline bool ncz_open(Ncz *z, FILE *in, uint64_t at, uint64_t length, NczC
 		return false;
 	// o primeiro pedaço comprimido começa em 0x4000, ou depois se a primeira seção começa antes e já veio no cabeçalho
 	uint8_t magic[8];
-	const off_t here = ftello(in);
 	if (!ncz_get(z, magic, 8))
 		return false;
 	if (!memcmp(magic, "NCZBLOCK", 8)) {
@@ -120,21 +119,14 @@ static inline bool ncz_open(Ncz *z, FILE *in, uint64_t at, uint64_t length, NczC
 				return false;
 		}
 	} else {
-		if (fseeko(in, here, SEEK_SET))
-			return false;
-		z->left += 8;
 		z->stream = ZSTD_createDStream();
 		z->packed = malloc(NCZ_IN);
 		if (!z->stream || !z->packed || ZSTD_isError(ZSTD_initDStream(z->stream)))
 			return false;
+		memcpy(z->packed, magic, 8); // os 8 bytes espiados já são do fluxo
+		z->input = (ZSTD_inBuffer){ z->packed, 8, 0 };
 	}
 	return true;
-}
-
-// onde a leitura do .ncz parou, para voltar depois de ler o cabeçalho
-static inline bool ncz_start(Ncz *z, uint64_t at, uint64_t length)
-{
-	return fseeko(z->in, (off_t)(at + length - z->left), SEEK_SET) == 0;
 }
 
 static inline size_t ncz_unpack(Ncz *z, uint8_t *out, size_t n)
@@ -181,21 +173,17 @@ static inline size_t ncz_unpack(Ncz *z, uint8_t *out, size_t n)
 	return done;
 }
 
-// Os próximos bytes do .nca. header_at e length: os mesmos de ncz_open. Devolve quantos deu (menos que n: acabou ou erro).
-static inline size_t ncz_read(Ncz *z, uint64_t at, uint64_t length, uint8_t *out, size_t n)
+// Os próximos bytes do .nca. Devolve quantos deu (menos que n: acabou ou erro).
+static inline size_t ncz_read(Ncz *z, uint8_t *out, size_t n)
 {
 	size_t done = 0;
 	if (n > z->size - z->at)
 		n = (size_t)(z->size - z->at);
 	if (z->at < NCZ_HEADER && n) {
-		const off_t here = ftello(z->in);
-		const size_t part = NCZ_HEADER - z->at < n ? (size_t)(NCZ_HEADER - z->at) : n;
-		if (fseeko(z->in, (off_t)(at + z->at), SEEK_SET) || fread(out, 1, part, z->in) != part || fseeko(z->in, here, SEEK_SET))
-			return 0;
-		done = part;
-		z->at += part;
+		done = NCZ_HEADER - z->at < n ? (size_t)(NCZ_HEADER - z->at) : n;
+		memcpy(out, z->header + z->at, done);
+		z->at += done;
 	}
-	(void)length;
 	if (done == n)
 		return done;
 	const uint64_t from = z->at;
