@@ -44,6 +44,7 @@ void xsdk_log_write(const char *format, ...)
 	if (f) {
 		va_list a;
 		va_start(a, format);
+		fprintf(f, "%7.2f ", (double)armTicksToNs(armGetSystemTick()) / 1e9);
 		vfprintf(f, format, a);
 		va_end(a);
 		fputc('\n', f);
@@ -466,18 +467,30 @@ static void save_icon(u64 id, const void *icon, size_t size)
 		remove(path);
 }
 
+u32 jogo_estado(u64 id)
+{
+	NsApplicationView view = { 0 };
+	const Result r = nsGetApplicationView(&view, &id, 1);
+	if (R_FAILED(r))
+		xsdk_log_write("switch: estado de %016llX deu %x", (unsigned long long)id, r);
+	return R_FAILED(r) ? 0 : view.flags;
+}
+
 static void installed(PorteAchou found)
 {
 	NsApplicationControlData *data = malloc(sizeof *data);
 	NsApplicationRecord records[32];
 	s32 got = 0;
-	int seen = 0, unread = 0;
+	int seen = 0, unread = 0, empty = 0;
 	for (s32 at = 0; data && !work_closing() && R_SUCCEEDED(nsListApplicationRecord(records, 32, at, &got)) && got > 0; at += got)
 		for (s32 i = 0; i < got && !work_closing(); i++) {
 			const u64 id = records[i].application_id;
 			u64 size = 0;
 			char name[64], path[40];
 			seen++;
+			const u32 have = jogo_estado(id);
+			empty += have && !(have & (JOGO_ABRE | JOGO_CARTUCHO));
+			xsdk_log_write("switch: jogo %016llX estado %x", (unsigned long long)id, (unsigned)have);
 			if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_CacheOnly, id, data, sizeof *data, &size)) &&
 				R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, data, sizeof *data, &size)))
 				size = 0;
@@ -493,7 +506,7 @@ static void installed(PorteAchou found)
 			found(path, name, true);
 		}
 	free(data);
-	xsdk_log_write("switch: %d jogos no console, %d sem dados", seen, unread);
+	xsdk_log_write("switch: %d jogos no console, %d sem dados, %d sem estar instalados", seen, unread, empty);
 }
 
 static void program(PorteAchou found, const char *path)

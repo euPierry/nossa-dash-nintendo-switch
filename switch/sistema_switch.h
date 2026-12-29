@@ -10,6 +10,11 @@ void porte_avisa(const char *text);
 // Chamar a cada quadro.
 void porte_acordado(void);
 
+// O que o sistema sabe de um jogo da lista dele; 0 se não respondeu. Os números são os que o uLaunch descobriu.
+// JOGO_ABRE só aparece quando os arquivos do jogo estão mesmo aqui (visto num console: 12 jogos da lista sem nada instalado).
+enum { JOGO_CARTUCHO = 1 << 6, JOGO_CARTUCHO_DENTRO = 1 << 7, JOGO_ABRE = 1 << 8 };
+u32 jogo_estado(u64 id);
+
 // casa_switch.c: a dash no lugar do menu HOME
 bool casa_ativa(void);
 void casa_partida(PadState *pad);
@@ -17,4 +22,9 @@ void casa_quadro(void);
 void casa_jogo(u64 id);
 void casa_homebrew(void);
 bool casa_energia(bool restart);
+// para as outras threads
+bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa
+bool casa_na_frente(void); // o jogo está na frente
+void casa_pede_home(void);
+void casa_pede_fim(void);  // fecha o jogo
 #endif

@@ -146,6 +146,8 @@ static inline void xsdk_texture_download_rows(const XsdkTexture *t, uint32_t l, 
 const char *porte_aviso(void);    // uma frase para mostrar agora, ou NULL
 bool porte_inicio(void);          // apertaram HOME sem jogo aberto: hora de voltar ao começo da dash
 const char *porte_programa(void); // o arquivo desta dash
+const char *porte_abrir(void);    // o jogo que um teste pediu para abrir, ou NULL
+const char *porte_site(const char *arg); // comandos SITE do FTP que são só daqui: a resposta, ou NULL se não for um deles
 void porte_sorteia(void *out, size_t size); // números que ninguém adivinha
 #ifndef NOSSA_VERSAO
 #define NOSSA_VERSAO "0.0" // o GitHub põe o número de verdade

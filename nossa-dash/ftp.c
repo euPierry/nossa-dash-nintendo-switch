@@ -532,6 +532,13 @@ static void session(int fd)
 			if (f)
 				fclose(f);
 		} else if (!strcasecmp(command, "SITE")) {
+#ifdef NOSSA_SWITCH
+			const char *said = porte_site(arg);
+			if (said) {
+				reply(fd, "%s", said);
+				continue;
+			}
+#endif
 			if (!strncasecmp(arg, "TOTAL ", 6)) {
 				// o PC avisa quanto vai mandar ao todo, para a barra ter porcentagem
 				batch_reset();

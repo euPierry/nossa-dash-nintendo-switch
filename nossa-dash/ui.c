@@ -358,6 +358,8 @@ static uint32_t next(const char **s)
 
 static const Glyph *glyph(UiFont font, uint32_t c)
 {
+	// aspas e traços de texto, comuns em nome de jogo, viram os do teclado
+	c = c == 0x2018 || c == 0x2019 ? '\'' : c == 0x201C || c == 0x201D ? '"' : c == 0x2010 || c == 0x2011 || c == 0x2013 ? '-' : c;
 	// ASCII e Latin-1 ficam em ordem; o resto é procurado
 	if (c >= 32 && c < 127)
 		return &atlas_glyphs[font][c - 32];

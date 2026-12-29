@@ -226,7 +226,11 @@ static void open_program(const char *path)
 	go_quiet();
 	xsdk_launch(path, NULL, 0);
 	work_resume();
+#ifdef NOSSA_SWITCH
+	// no lugar do menu HOME a dash continua aberta com o jogo: voltar daqui não quer dizer que falhou
+#else
 	xsdk_log_write("dash: nao abriu %s", path);
+#endif
 }
 
 // Abrir o arquivo do pacote direto derruba para a dash da Microsoft: monta como godpkg: e abre o default.xex de dentro.
@@ -2281,6 +2285,7 @@ static void home_button(void)
 		link_leave();
 	go(GO_HOME);
 	block_page = PAGE_HOME;
+	block_sel[PAGE_HOME] = 3; // o jogo grande, como ao ligar
 	on_lists = false;
 	relist_at("");
 }
@@ -2586,6 +2591,11 @@ int main(void)
 			snprintf(path, sizeof path, "game:\\%s", run);
 			open_program(path);
 		}
+#ifdef NOSSA_SWITCH
+		const char *asked = porte_abrir();
+		if (asked)
+			open_program(asked);
+#endif
 		slide *= 0.74f;
 		menu_slide *= 0.70f;
 		if (slide < 0.004f && slide > -0.004f)

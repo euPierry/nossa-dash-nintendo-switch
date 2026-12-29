@@ -6,7 +6,7 @@ São dois programas com o mesmo código: `nossa-dash.nro` abre como homebrew, e 
 (`atmosphere/contents/0100000000001000/exefs.nsp`). Quem faz a troca é a própria dash, em Configurações > Inicialização > Abrir ao ligar.
 
 Num Switch V1 (sistema 23.5.0, Atmosphère 1.12.3) a dash já abriu como homebrew, listou os jogos e recebeu arquivos por FTP. No lugar do menu
-HOME ela também já ligou. Abrir um jogo, o botão HOME e dormir **ainda não foram conferidos**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
+HOME ela também já ligou. Abrir um jogo e o botão HOME, na dash e no jogo, também funcionam. Dormir **ainda não foi conferido**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
 
 | Arquivo | O que faz |
 | --- | --- |
@@ -14,6 +14,7 @@ HOME ela também já ligou. Abrir um jogo, o botão HOME e dormir **ainda não f
 | `tela_switch.c`, `shaders/` | O desenho na placa de vídeo, com o deko3d |
 | `sistema_switch.c` | Controle, jogos, abrir, desligar, registro e threads |
 | `casa_switch.c`, `casa_inicio.c`, `menu.json` | O menu HOME: jogos, perfis, saves, botão HOME, dormir e a volta ao menu original |
+| `ensaio.c` | Testes de longe: foto da tela, botão HOME e abrir um jogo pelo FTP |
 | `rede.c` | Esperas do FTP que não prendem o serviço de rede do console |
 | `comum.c` | Caminhos e os textos que falavam do Xbox |
 | `ausente.c` | O que ainda falta: programas da Loja e chat |
@@ -39,6 +40,19 @@ Siga o [LEIA-ME.txt](LEIA-ME.txt), que vai junto no pacote.
 
 O menu original volta de quatro jeitos: pela dash, segurando L ao ligar, sozinho depois de três partidas em que a tela não ficou cinco
 segundos de pé, ou apagando o `exefs.nsp` pelo PC.
+
+## Testar de longe, pelo FTP
+
+Com a dash no lugar do menu HOME, estes comandos chegam pelo FTP (`SITE ...`), com o mesmo usuário e senha. O código está em `ensaio.c`.
+
+| Comando | O que faz |
+| --- | --- |
+| `SITE RUN menu.nsp` | Põe o `nossa-dash/menu.nsp` enviado no lugar e reinicia o console. Recusa se houver um jogo aberto |
+| `SITE SHOT` | Foto do que está na tela em `nossa-dash/tela.jpg` |
+| `SITE KEY 1000` | Aperta um botão na dash (os números são os do Xbox 360) |
+| `SITE HOME` | Aperta o HOME de verdade, com um controle de mentira |
+| `SITE GAME <id> <segundos>` | Abre o jogo, sai e volta com HOME e fecha. Fotos em `ensaio-*.jpg`; o resultado fica no `registro.txt` |
+| `SITE GAMES` | O que o sistema sabe de cada jogo, em `nossa-dash/jogos.txt` |
 
 ## Atualização pela internet
 

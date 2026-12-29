@@ -18,12 +18,18 @@ enum { ASK_MAGIC = 0x534D4153, ASK_HOME = 2, ASK_SLEEP = 3, ASK_OFF = 5, ASK_RES
 #define SECOND 1000000000ull
 
 static AppletApplication game;
-static bool playing; // há um jogo aberto, na frente ou em pausa
-static bool away;    // o jogo está na frente
-static bool wants_home, wants_next, to_start;
+static volatile bool playing; // há um jogo aberto, na frente ou em pausa
+static volatile bool away;    // o jogo está na frente
+static volatile bool wants_home, wants_close;
+static bool wants_next, to_start;
 static u64 game_id;
 
 bool casa_ativa(void) { return appletGetAppletType() == AppletType_SystemApplet; }
+
+bool casa_jogando(void) { return playing; }
+bool casa_na_frente(void) { return away; }
+void casa_pede_home(void) { wants_home = true; }
+void casa_pede_fim(void) { wants_close = true; }
 
 static void note(const char *what, Result r)
 {
@@ -111,11 +117,16 @@ static void go_to_game(void)
 
 static void game_over(void)
 {
+	// é o Join que descobre por que o jogo fechou
+	appletApplicationJoin(&game);
 	const AppletApplicationExitReason reason = appletApplicationGetExitReason(&game);
+	const Result why = serviceDispatch(&game.s, 30); // GetResult, o número por trás do motivo
 	appletApplicationClose(&game);
 	playing = false;
-	xsdk_log_write("casa: %016llX fechou, motivo %d", (unsigned long long)game_id, (int)reason);
-	if (reason == AppletApplicationExitReason_Unexpected)
+	xsdk_log_write("casa: %016llX fechou, motivo %d (%x, %04u-%04u)", (unsigned long long)game_id, (int)reason, why, 2000 + R_MODULE(why), R_DESCRIPTION(why));
+	if (why == MAKERESULT(128, 35)) // o sistema nem chegou a abrir
+		porte_avisa("O sistema não deixou este jogo abrir");
+	else if (reason == AppletApplicationExitReason_Unexpected)
 		porte_avisa("O jogo fechou por causa de um erro");
 	if (away)
 		come_back();
@@ -255,6 +266,13 @@ void casa_jogo(u64 id)
 		return;
 	}
 	asked = 0;
+	// a lista do console guarda jogos que já não têm os arquivos: abrir um deles só faria a tela piscar
+	const u32 have = jogo_estado(id);
+	if (have && !(have & (JOGO_ABRE | JOGO_CARTUCHO_DENTRO))) {
+		xsdk_log_write("casa: %016llX sem os arquivos, estado %x", (unsigned long long)id, (unsigned)have);
+		porte_avisa(have & JOGO_CARTUCHO ? "Coloque o cartucho deste jogo no console" : "Este jogo está na lista, mas não está instalado");
+		return;
+	}
 	NsApplicationControlData *data = malloc(sizeof *data);
 	u64 size = 0;
 	if (!data || R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, data, sizeof *data, &size)) || size < sizeof data->nacp) {
@@ -270,6 +288,13 @@ void casa_jogo(u64 id)
 		return;
 	}
 	close_game();
+	const Result version = nsCheckApplicationLaunchVersion(id);
+	note("conferir a versão do jogo", version);
+	if (version == MAKERESULT(16, 624)) {
+		porte_avisa("Falta a atualização deste jogo, e sem ela o sistema não abre ele");
+		free(data);
+		return;
+	}
 	note("preparar o jogo", nsTouchApplication(id));
 	if (needs_user)
 		ensure_save(id, n->save_data_owner_id, &user, FsSaveDataType_Account, n->user_account_save_data_size, n->user_account_save_data_journal_size);
@@ -334,6 +359,10 @@ static void pump(void)
 		game_over();
 	if (wants_next)
 		launch_asked();
+	if (wants_close) {
+		wants_close = false;
+		close_game();
+	}
 	if (wants_home) {
 		wants_home = false;
 		if (playing && away) {

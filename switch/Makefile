@@ -9,7 +9,7 @@ export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITPRO)/devkitA64/bin:$(PATH)
 DASH     := ../nossa-dash
 BUILD    := build
 VERSAO   ?= 0.0
-FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c) comum.c ausente.c sistema_switch.c casa_switch.c rede.c tela_switch.c
+FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c) comum.c ausente.c sistema_switch.c casa_switch.c ensaio.c rede.c tela_switch.c
 OBJETOS  := $(addprefix $(BUILD)/,$(notdir $(FONTES:.c=.o)))
 VPATH    := $(DASH) .
 
@@ -41,6 +41,11 @@ menu.nsp: $(BUILD)/menu.elf menu.json
 
 $(BUILD)/tela_switch.o: $(BUILD)/tela_vert.dksh $(BUILD)/tela_frag.dksh
 
+$(BUILD)/main.o $(BUILD)/nossa-dash.nacp: $(BUILD)/versao
+$(BUILD)/versao: FORCE | $(BUILD)
+	@echo '$(VERSAO)' | cmp -s - $@ || echo '$(VERSAO)' > $@
+FORCE:
+
 $(BUILD)/%.o: %.c | $(BUILD)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
@@ -54,5 +59,5 @@ $(BUILD):
 
 clean:
 	rm -rf $(BUILD) nossa-dash.nro menu.nsp
-.PHONY: all clean
+.PHONY: all clean FORCE
 -include $(OBJETOS:.o=.d)

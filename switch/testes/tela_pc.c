@@ -272,6 +272,8 @@ void xsdk_present_end(void)
 	// dá tempo às threads das capas
 	nanosleep(&(struct timespec){ .tv_nsec = 4000000 }, NULL);
 }
+const char *porte_abrir(void) { return NULL; }
+const char *porte_site(const char *arg) { (void)arg; return NULL; }
 void xsdk_present_close(void) {}
 
 uint32_t XamInputGetState(uint32_t user, uint32_t flags, INPUT_STATE *state)
