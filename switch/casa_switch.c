@@ -16,7 +16,7 @@ void porte_entrada(uint64_t id); // main.c
 // avisos do sistema que a libnx não lista (switchbrew.org, Applet Manager)
 enum { MSG_HOME = 20, MSG_POWER = 22, MSG_SLEEP_HOT = 27, MSG_SLEEP_BATTERY = 28, MSG_AUTO_SLEEP = 29, MSG_TV_OFF = 32, MSG_NO_CARD = 33, MSG_LAUNCH = 34 };
 // pedidos dos outros programas do sistema, como o menu que aparece ao segurar HOME
-enum { ASK_MAGIC = 0x534D4153, ASK_HOME = 2, ASK_SLEEP = 3, ASK_OFF = 5, ASK_RESTART = 6 };
+enum { ASK_MAGIC = 0x534D4153, ASK_HOME = 2, ASK_SLEEP = 3, ASK_OFF = 5, ASK_RESTART = 6, ASK_CLOSE = 100 }; // o 100 é nosso: o menu rápido pede para fechar o jogo
 
 #define TRIES "game:\\partidas.txt"
 #define SECOND 1000000000ull
@@ -36,6 +36,7 @@ bool casa_na_frente(void) { return away; }
 bool casa_janela(void) { return window_open; }
 void casa_pede_home(void) { wants_home = true; }
 void casa_pede_fim(void) { wants_close = true; }
+uint64_t casa_jogo_aberto(void) { return playing ? game_id : 0; }
 
 static void note(const char *what, Result r)
 {
@@ -74,7 +75,9 @@ static void hear(void)
 		if (!ok)
 			continue;
 		heard("pedido", head[2]);
-		if (head[2] == ASK_HOME)
+		if (head[2] == ASK_CLOSE)
+			wants_close = true;
+		else if (head[2] == ASK_HOME)
 			wants_home = true;
 		else if (head[2] == ASK_SLEEP)
 			note("dormir", appletStartSleepSequence(true));

@@ -195,16 +195,27 @@ void controle(bool meu) {
     deixaControle(true, appletGetAppletResourceUserId());
 }
 
+// a dash é quem abre e fecha jogos: o pedido vai pelo canal geral (100 = fechar, só nosso)
+void pedeFecharJogo() {
+    AppletStorage s;
+    const u32 m[4] = {0x534D4153, 1, 100, 0};
+    if (R_SUCCEEDED(appletCreateStorage(&s, sizeof m))) {
+        appletStorageWrite(&s, 0, m, sizeof m);
+        anota("fechar jogo %x", appletPushToGeneralChannel(&s));
+    }
+}
+
 enum { FECHADO, RAPIDO, DE_ENERGIA, SO_VOLUME } aberto = FECHADO;
 int escolhido = 0;
 
-const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR};
+const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, FECHAR_JOGO};  // o último só com jogo
+bool confirmaFechar;
 const Item ENERGIA[] = {REPOUSO, REINICIAR, DESLIGAR};
 bool mostra;            // o mostrador de desempenho, com o menu fechado
 
 const Item* lista(int& n) {
     if (aberto == DE_ENERGIA) { n = 3; return ENERGIA; }
-    n = 9; return MENU;
+    n = temJogo ? 10 : 9; return MENU;
 }
 void lerAjustes() {
     FILE* f = fopen(PASTA "/ajustes", "r");
@@ -277,13 +288,20 @@ void valor(Item i, char* t, size_t n) {
             else if (!modo) snprintf(t, n, "--");
             else snprintf(t, n, modo->padrao ? "Do console" : (modo->naTv ? "Modo TV" : "Portátil"));
             break;
+        case FECHAR_JOGO: snprintf(t, n, "%s", confirmaFechar ? "Perde o não salvo: A" : ""); break;
         default: break;
     }
 }
 void fechar();
 void mudar(Item i, int d, bool confirmar) {
     atualizar();
+    if (i != FECHAR_JOGO) confirmaFechar = false;
     switch (i) {
+        case FECHAR_JOGO:
+            if (!confirmar) break;
+            if (confirmaFechar) { confirmaFechar = false; fechar(); pedeFecharJogo(); }
+            else confirmaFechar = true;
+            break;
         case REPOUSO: if (confirmar) { fechar(); anota("repouso %x", appletStartSleepSequence(true)); } break;
         case REINICIAR: if (confirmar) { fechar(); anota("reiniciar %x", appletStartRebootSequenceForOverlay()); } break;
         case DESLIGAR: if (confirmar) { fechar(); anota("desligar %x", appletStartShutdownSequenceForOverlay()); } break;
@@ -408,6 +426,7 @@ void abrir(int qual) {
         anota("abrir %d, home %x", qual, rc);
         controle(true);
         escolhido = 0;
+        confirmaFechar = false;
     }
     aberto = (decltype(aberto))qual;
     atualizar();
@@ -513,7 +532,7 @@ int main() {
                 else
                     for (int k = 0; k < n; k++) {
                         const int topo = topo_da_linha(s, k);
-                        if (y >= topo && y < topo + ALT) { escolhido = k; mudar(itens[k], x < L / 2 ? -1 : 1, true); break; }
+                        if (y >= topo && y < topo + altura(s)) { escolhido = k; mudar(itens[k], x < L / 2 ? -1 : 1, true); break; }
                     }
                 mexeu = true;
             }

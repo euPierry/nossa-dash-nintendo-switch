@@ -2380,6 +2380,10 @@ static uint16_t input_touch(void)
 	return pressed;
 }
 
+#ifdef NOSSA_SWITCH
+#include "fechar.inc"
+#endif
+
 static void draw(void)
 {
 	const int back = view >= MENU ? under : view;
@@ -2431,6 +2435,9 @@ static void draw(void)
 	draw_notice();
 	if (trying)
 		draw_trial_bar();
+#ifdef NOSSA_SWITCH
+	draw_pausado();
+#endif
 	draw_toast();
 	draw_ftp();
 	if (show_stats)
@@ -2597,6 +2604,9 @@ int main(void)
 		const bool was_list = on_lists, was_mine = on_mine;
 		const int was_item = shop_sel;
 		if (pressed)
+#ifdef NOSSA_SWITCH
+			if (!input_pausado(pressed))
+#endif
 			input(pressed);
 		// chegar ao fim da lista com o dedo não leva o foco para o que está ao lado dela
 		if (touch_dragged && view == LIBRARY && shown_count)

@@ -16,9 +16,9 @@ inline uint16_t* px;
 inline int passo;               // em pontos
 inline stbtt_fontinfo fonte;
 
-enum Item { REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, REINICIAR, DESLIGAR };
+enum Item { REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, REINICIAR, DESLIGAR, FECHAR_JOGO };
 inline const char* const NOMES[] = {"Modo de repouso", "Brilho automático", "Brilho", "Volume", "Modo avião",
-                                    "Desempenho", "Limite de FPS", "Resolução", "Mostrador na tela", "Reiniciar", "Desligar"};
+                                    "Desempenho", "Limite de FPS", "Resolução", "Mostrador na tela", "Reiniciar", "Desligar", "Fechar jogo"};
 
 // as cores do tema da dash, 0xAARRGGBB, na ordem do Theme dela
 struct Tema { uint32_t fundo, texto, fraco, cartao, linha, destaque, painel; };
@@ -184,6 +184,11 @@ inline void icone(Item it, float x, float y, Cor c, Cor fundo) {
             traco(x, y + 8, x, y - 8, 4, c);
             traco(x + 7, y + 8, x + 7, y - 3, 4, c);
             break;
+        case FECHAR_JOGO:
+            arco(x, y, 9, 2.2f, 0, 360, c);
+            traco(x - 3.5f, y - 3.5f, x + 3.5f, y + 3.5f, 2.4f, c);
+            traco(x + 3.5f, y - 3.5f, x - 3.5f, y + 3.5f, 2.4f, c);
+            break;
         case REINICIAR:
             arco(x, y, 8, 2.4f, -30, 270, c);
             traco(x, y - 8, x - 4, y - 11, 2.4f, c);
@@ -203,13 +208,14 @@ inline void pilha(float x, float y, int carga, Cor c) {
     caixa(x + 29, y + 4, 3, 6, c, 1);
 }
 
-constexpr int TOPO = 92, ALT = 56, VAO = 4, GRUPO = 22;
+constexpr int TOPO = 92, VAO = 4, GRUPO = 22;
+inline int altura(const Cena& c) { return c.n > 9 ? 50 : 56; }
 // onde começa cada linha; o grupo "Jogo" abre um espaço antes do Desempenho
 inline int topo_da_linha(const Cena& cena, int k) {
     int y = TOPO;
     for (int i = 0; i <= k; i++) {
         if (cena.linhas[i].item == DESEMPENHO || (i == 0 && cena.n > 3)) y += GRUPO;
-        if (i < k) y += ALT + VAO;
+        if (i < k) y += altura(cena) + VAO;
     }
     return y;
 }
@@ -221,6 +227,7 @@ inline void botao(float x, float y, const char* nome, Cor bola, Cor letra_) {
 
 inline void menu(const Cena& s) {
     const Tema& t = s.tema;
+    const int ALT = altura(s);
     const Cor fundo = cor(t.fundo, 15), painel = cor(t.painel, 15), cartao = cor(t.cartao), claro = cor(t.texto, 15),
               fraco = cor(t.fraco), destaque = cor(t.destaque, 15), branco{15, 15, 15, 15}, linha = cor(t.linha);
     caixa(0, 0, L, A, fundo);
@@ -252,7 +259,7 @@ inline void menu(const Cena& s) {
             if (cheio > 1) caixa(68, y + 37, cheio, 6, meu ? branco : destaque, 3);
             disco(68 + cheio, y + 40, meu ? 8 : 6, branco);
         } else if (l.chave >= 0) {
-            texto(68, y + 34, 17, tinta, NOMES[l.item]);
+            texto(68, y + ALT / 2 + 6, 17, tinta, NOMES[l.item]);
             const float x = L - 76, cy = y + ALT / 2.f;
             caixa(x, cy - 12, 48, 24, l.chave ? (meu ? branco : destaque) : Cor{6, 6, 6, 12}, 12);
             disco(x + (l.chave ? 36 : 12), cy, 9, l.chave && meu ? destaque : branco);
@@ -263,8 +270,8 @@ inline void menu(const Cena& s) {
             for (int i = 0; i < l.passos; i++)
                 caixa(68 + i * (w + 4), y + 37, w, 6, i == l.passo ? (meu ? branco : destaque) : (meu ? Cor{0, 0, 0, 7} : Cor{8, 8, 8, 6}), 3);
         } else {
-            texto(68, y + 34, 17, tinta, NOMES[l.item]);
-            texto_direita(L - 28, y + 34, 15, apagada, l.valor);
+            texto(68, y + ALT / 2 + 6, 17, tinta, NOMES[l.item]);
+            texto_direita(L - 28, y + ALT / 2 + 6, 15, apagada, l.valor);
         }
     }
     const float base = A - 22;
