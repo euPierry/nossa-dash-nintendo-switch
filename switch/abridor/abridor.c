@@ -82,8 +82,17 @@ static void receive_self(void *arg)
 }
 
 // O núcleo só dá a um programa a chave dele mesmo por uma conversa: esta manda a chave para outra thread daqui.
+static Result self_result;
+
 static bool find_self(void)
 {
+	// o Atmosphère (Mesosphère) entrega direto; no lugar de um jogo a conversa abaixo não funciona
+	u64 direct = 0;
+	self_result = svcGetInfo(&direct, (InfoType)65001, INVALID_HANDLE, 0);
+	if (R_SUCCEEDED(self_result) && direct) {
+		self = (Handle)direct;
+		return true;
+	}
 	static u8 stack[0x4000] __attribute__((aligned(PAGE)));
 	Handle server, client;
 	if (R_FAILED(svcCreateSession(&server, &client, 0, 0)))
@@ -215,21 +224,31 @@ static Result run_program(FsFileSystem *sd)
 		{ EntryType_HosVersion, 0, { hosversionGet(), hosversionIsAtmosphere() ? 0x41544d4f53504852ull : 0 } },
 		{ EntryType_EndOfList, 0, { (u64)about, sizeof about } },
 	};
+#ifdef NO_APLICATIVO
+	// No lugar de um jogo o processo pode ter poucas sessões abertas: o programa precisa das que estas ocupam.
+	fsFsClose(sd);
+	fsExit();
+	smExit();
+#endif
 	armDCacheFlush(code, all);
 	armICacheInvalidate(code, all);
 	memcpy(saved_tls, (u8 *)armGetTls() + 0x100, sizeof saved_tls);
 	r = abridor_entra(config, UINT64_MAX, code);
 	memcpy((u8 *)armGetTls() + 0x100, saved_tls, sizeof saved_tls);
+#ifdef NO_APLICATIVO
+	if (R_FAILED(smInitialize()) || R_FAILED(fsInitialize()) || R_FAILED(fsOpenSdCardFileSystem(sd)))
+		svcExitProcess();
+#endif
 	svcUnmapProcessCodeMemory(self, (u64)code + s[0].file_off, (u64)heap + s[0].file_off, s[0].size);
 	svcUnmapProcessCodeMemory(self, (u64)code + s[1].file_off, (u64)heap + s[1].file_off, s[1].size);
 	svcUnmapProcessCodeMemory(self, (u64)code + s[2].file_off, (u64)heap + s[2].file_off, rw);
 	return r;
 }
 
-static void write_result(FsFileSystem *sd, Result r)
+static void write_result(FsFileSystem *sd, Result r, const char *how)
 {
-	char text[64];
-	const int n = snprintf(text, sizeof text, "%x\n", r);
+	char text[320];
+	const int n = snprintf(text, sizeof text, "%x %s\n", r, how);
 	const char *name = "/nossa-dash/abriu.txt";
 	char full[FS_MAX_PATH] = "";
 	strcpy(full, name);
@@ -253,16 +272,28 @@ int main(void)
 	void *at = NULL;
 	if (total > used + 0x400000)
 		heap_size = (total - used - 0x200000) & ~0x1FFFFFull;
-	bool ok = read_ask(&sd) && find_self() && heap_size && R_SUCCEEDED(r = svcSetHeapSize(&at, heap_size));
+	const bool asked = read_ask(&sd), mine = asked && find_self();
+	Result heap_result = 0;
+	bool ok = mine && heap_size;
+	if (ok)
+		ok = R_SUCCEEDED(heap_result = r = svcSetHeapSize(&at, heap_size));
+	// o que der errado aqui só aparece no registro da dash
+	static char how[240];
+	snprintf(how, sizeof how, "pedido %d chave %d memoria %lu usada %lu monte %lu deu %x direto %x", asked, mine, total, used, heap_size, heap_result, self_result);
 	heap = at;
+#ifdef NO_APLICATIVO
+	// se o programa sair sem voltar para cá, fica este recado
+	write_result(&sd, r, how);
+#endif
 	// um programa pode pedir para abrir outro ao sair
 	while (ok) {
 		last = r = run_program(&sd);
+		snprintf(how + strlen(how), sizeof how - strlen(how), " voltou %x proximo '%.40s'", r, next_path);
 		ok = next_path[0];
 		memcpy(path, next_path, sizeof path);
 		memcpy(argv, next_argv, sizeof argv);
 	}
-	write_result(&sd, r);
+	write_result(&sd, r, how);
 	fsFsClose(&sd);
 	// avisa o sistema que a janela acabou
 	if (R_SUCCEEDED(appletInitialize()))

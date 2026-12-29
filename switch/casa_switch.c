@@ -136,6 +136,7 @@ static void go_to_game(void)
 }
 
 static void host_cleanup(void);
+#define ANSWER "game:\\abriu.txt"
 
 static void game_over(void)
 {
@@ -148,6 +149,14 @@ static void game_over(void)
 	if (hosting) {
 		hosting = false;
 		host_cleanup();
+		char said[256] = "";
+		FILE *f = fopen(ANSWER, "rb");
+		if (f) {
+			said[fread(said, 1, sizeof said - 1, f)] = 0;
+			fclose(f);
+			said[strcspn(said, "\n")] = 0;
+		}
+		xsdk_log_write("casa: abridor disse %s", said[0] ? said : "nada");
 	}
 	xsdk_log_write("casa: %016llX fechou, motivo %d (%x, %04u-%04u)", (unsigned long long)game_id, (int)reason, why, 2000 + R_MODULE(why), R_DESCRIPTION(why));
 	if (why == MAKERESULT(128, 35)) // o sistema nem chegou a abrir
@@ -498,7 +507,6 @@ void casa_controles(void)
 
 // A janela da eShop é um programa até certa versão do sistema e outro nas novas (no 23.5 é o segundo): o abridor vai nos dois.
 #define ASK "game:\\abrir.txt"
-#define ANSWER "game:\\abriu.txt"
 
 static const u8 opener_old[] = {
 #embed "abridor-010000000000100B.nsp"
@@ -674,6 +682,7 @@ static bool start_hosted(void)
 		xsdk_log_write("casa: sem onde abrir com a memoria toda");
 		return false;
 	}
+	remove(ANSWER);
 	nsTouchApplication(id);
 	AppletApplication next;
 	const Result r = appletCreateApplication(&next, id);
