@@ -106,8 +106,8 @@ static void arrange_blocks(void)
 
 	p = PAGE_SHOP;
 	link_block(p, 0, 0, 624, PAGE_H, 0xFF2B7BD6, 0xFF0F3A78, ICON_BAG, "Loja", 0, TO_SHOP, TAB_ALL);
-	blocks[p][0].sub = "Ports, emuladores, programas e temas para baixar";
-	link_block(p, 632, 0, 200, H, LEAF, ICON_PAD, "Ports", 0, TO_SHOP, TAB_PORTS);
+	blocks[p][0].sub = "Jogos, emuladores, programas e temas para baixar";
+	link_block(p, 632, 0, 200, H, LEAF, ICON_PAD, "Jogos", 0, TO_SHOP, TAB_PORTS);
 	link_block(p, 840, 0, 200, H, LEAF, ICON_CPU, "Emuladores", 0, TO_SHOP, TAB_EMULATORS);
 	link_block(p, 632, 156, 200, H, LEAF, ICON_APPS, "Programas", 0, TO_SHOP, TAB_APPS);
 	link_block(p, 840, 156, 200, H, 0xFF7A4FD0, 0xFF44237F, ICON_PALETTE, "Temas", 0, TO_SHOP, TAB_THEMES);

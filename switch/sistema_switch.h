@@ -20,11 +20,12 @@ bool casa_ativa(void);
 void casa_partida(PadState *pad);
 void casa_quadro(void);
 void casa_jogo(u64 id);
-void casa_homebrew(void);
+void casa_programa(const char *path); // um .nro, direto
 bool casa_energia(bool restart);
 // para as outras threads
 bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa
 bool casa_na_frente(void); // o jogo está na frente
+bool casa_janela(void);    // um homebrew ou outra janela por cima da dash
 void casa_pede_home(void);
 void casa_pede_fim(void);  // fecha o jogo
 #endif

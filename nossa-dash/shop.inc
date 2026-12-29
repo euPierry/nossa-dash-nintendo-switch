@@ -1,19 +1,19 @@
-// A Loja: ports, emuladores e temas. O que já está no Xbox à esquerda, o destaque com a arte e a fila de capas. Veste as
-// cores, as letras e os cantos do estilo em uso. Os ports vêm de ports.c e package.c; os temas, de themes.inc e looks.c.
+// A Loja: jogos, emuladores, programas e temas. O que já está no Switch à esquerda, o destaque com a arte e a fila de capas. Veste as
+// cores, as letras e os cantos do estilo em uso. Os programas vêm de ports.c e package.c; os temas, de themes.inc e looks.c.
 // Incluído por main.c.
 //
-// Cada item tem um número: os ports de 0 em diante, na ordem da lista, e os temas de THEME_AT em diante.
+// Cada item tem um número: os programas de 0 em diante, na ordem da lista, e os temas de THEME_AT em diante.
 
-enum { SHOP_LIST, SHOP_GRID, SHOP_DETAILS, SHOP_LACKS, SHOP_REMOVE };
+enum { SHOP_LIST, SHOP_GRID, SHOP_DETAILS, SHOP_REMOVE };
 static int shop, shop_from; // shop_from: a tela por baixo da pergunta de remover
 static int shop_home;       // SHOP_LIST ou SHOP_GRID: para onde os detalhes voltam
 static int shop_tab, shop_sel;  // shop_sel: o número do item escolhido
 static int shop_back;           // para onde o B volta: a tela inicial ou as Configurações
 static bool on_mine;            // o foco está no painel da esquerda
 static int shop_pressed;         // na tela de detalhes
-static int port_waits, port_asked;
+static int port_waits;
 
-static const char *const shop_tabs[SHOP_TABS] = { "Tudo", "Ports", "Emuladores", "Programas", "Temas", "Instalados" };
+static const char *const shop_tabs[SHOP_TABS] = { "Tudo", "Jogos", "Emuladores", "Programas", "Temas", "Instalados" };
 
 enum { THEME_AT = 1000, SHOP_MAX = PORTS_MAX + THEME_ITEMS };
 static ThemeItem theme_items[THEME_ITEMS]; // refeita a cada quadro: quem ela aponta muda quando a lista chega
@@ -137,7 +137,8 @@ static void fold(const char *from, char *out, size_t size)
 static const char *shop_group(int i)
 {
 	const ThemeItem *t = theme_of(i);
-	return t ? t->look ? "Da comunidade" : "Da Nossa Dash" : port_at(i)->group[0] ? port_at(i)->group : "Outros";
+	return t ? t->look ? "Da comunidade" : "Da Nossa Dash" : shop_tab != TAB_ALL && shop_tab != TAB_MINE ? port_at(i)->group : port_at(i)->kind == PORT_GAME ? "Jogos"
+		: port_at(i)->kind == PORT_EMULATOR ? "Emuladores" : "Programas";
 }
 
 // Todas as palavras da busca têm de aparecer no nome, no autor, no grupo ou na frase.
@@ -145,7 +146,7 @@ static bool shop_found(int i)
 {
 	if (!shop_query[0])
 		return true;
-	char all[320], text[320], query[sizeof shop_query], *save = NULL;
+	char all[400], text[400], query[sizeof shop_query], *save = NULL;
 	snprintf(all, sizeof all, "%s %s %s %s", shop_name(i), theme_of(i) ? "tema" : port_at(i)->author, shop_group(i), theme_of(i) ? "" : port_at(i)->phrase);
 	fold(all, text, sizeof text);
 	fold(shop_query, query, sizeof query);
@@ -299,8 +300,6 @@ static const char *shop_action(int i)
 		return "Baixar";
 	case PORT_BROKEN:
 		return "Baixar de novo";
-	case PORT_LACKS:
-		return "Ver o que falta";
 	default:
 		return port_at(i)->kind == PORT_GAME ? "Jogar" : "Abrir";
 	}
@@ -319,12 +318,10 @@ static const char *shop_label(int i)
 	switch (port_state(i)) {
 	case PORT_BROKEN:
 		return "Parou no meio";
-	case PORT_LACKS:
-		return "Quase pronto";
 	case PORT_DONE:
 		return port_old(i) ? "Tem versão nova" : "Instalado";
 	default:
-		return p->kind == PORT_EMULATOR ? "Emulador" : p->kind == PORT_APP ? "Programa" : !p->needs[0] ? "Completo e grátis" : strstr(p->needs, " seu") ? "Precisa do seu jogo" : "Precisa de mais arquivos";
+		return p->kind == PORT_EMULATOR ? "Emulador" : p->kind == PORT_APP ? "Programa" : "Jogo livre";
 	}
 }
 
@@ -344,20 +341,16 @@ static bool shop_status(int i, char *out, size_t size)
 	}
 	if (state == PORT_BROKEN)
 		snprintf(out, size, "A instalação não terminou");
-	else if (state == PORT_LACKS)
-		snprintf(out, size, "%s %s", !strncmp(p->lacks, "os ", 3) || !strncmp(p->lacks, "as ", 3) ? "Faltam" : "Falta", p->lacks);
 	else if (state == PORT_DONE)
-		snprintf(out, size, "%s", p->needs[0] ? "Seus arquivos já estão no lugar" : p->kind == PORT_GAME ? "Pronto para jogar" : "Pronto para usar");
-	else if (p->needs[0])
-		snprintf(out, size, "Usa %s", p->needs);
+		snprintf(out, size, "%s", port_old(i) ? "Tem versão nova" : port_by_hand(i) ? "Já estava no cartão" : p->kind == PORT_GAME ? "Pronto para jogar" : "Pronto para usar");
 	else
 		snprintf(out, size, p->kind == PORT_GAME ? "É só baixar e jogar" : "É só baixar e usar");
-	return state == PORT_DONE || (state == PORT_NEW && !p->needs[0]);
+	return state != PORT_BROKEN;
 }
 
-static void size_text(uint32_t bytes, char *out, size_t size)
+static void size_text(uint32_t kb, char *out, size_t size)
 {
-	const float mb = bytes / 1048576.0f;
+	const float mb = kb / 1024.0f;
 	snprintf(out, size, mb < 10 ? "%.1f MB" : "%.0f MB", mb);
 	char *dot = strchr(out, '.');
 	if (dot)
@@ -373,10 +366,10 @@ static const Cover *shop_picture(int i, bool banner)
 	char path[96];
 	if (theme_of(i))
 		return theme_art(theme_of(i), !banner);
-	if (!port_has_art(i, banner))
+	if (!port_has_art(i))
 		return NULL;
 	port_art(i, path, sizeof path);
-	return banner ? banner_get(path) : cover_get(path);
+	return cover_get(path);
 }
 
 static UiIcon shop_symbol(int i) { return theme_of(i) ? ICON_PALETTE : port_at(i)->kind == PORT_GAME ? ICON_PAD : port_at(i)->kind == PORT_EMULATOR ? ICON_DISC : ICON_APPS; }
@@ -390,6 +383,14 @@ static uint32_t shop_mood(int i)
 static void shop_tile(int i, float x, float y, float w, float h, float radius)
 {
 	const Cover *c = shop_picture(i, false);
+	if (c && i < THEME_AT) {
+		// o ícone inteiro, sobre a cor dele: cortado para caber em pé, ninguém reconhece
+		const uint32_t mood = shop_mood(i);
+		ui_round(x, y, w, h, radius, shade(mood, 1.25f), shade(mood, 0.6f));
+		const float iw = w > 80 ? w - 20 : w - 6, ih = iw * c->height / c->width;
+		ui_image(&c->texture, x + (w - iw) / 2, w > 80 ? y + (h * 0.72f - ih) / 2 : y + (h - ih) / 2, iw, ih, 0, 0, 1, 1, radius > 8 ? 8 : radius, WHITE);
+		return;
+	}
 	const float part = c ? w / h * c->height / c->width : 1;
 	if (c && part < 0.7f) {
 		// a prévia de um tema da comunidade é deitada: aparece o pedaço à direita do meio, onde fica a tela dele
@@ -412,7 +413,12 @@ static void shop_scene(int i, uint32_t colour, float x, float y, float w, float 
 	const float aw = w * part, ax = x + w - aw, in = still < 12 ? still / 12.0f : 1;
 	ui_round(x, y, w, h, radius, colour, colour);
 	const Cover *c = shop_picture(i, true);
-	if (c)
+	if (c && i < THEME_AT) {
+		// o ícone é pequeno: fica do tamanho dele, no meio da área da arte
+		const float big = h * 0.62f > 300 ? 300 : h * 0.62f, tall = c->height > c->width * 0.8f ? big : big * 0.8f, wide = tall * c->width / c->height;
+		ui_round(ax, y, aw, h, radius, shade(colour, 1.5f), shade(colour, 0.8f));
+		ui_image(&c->texture, x + w * 0.76f - wide / 2, y + (h - tall) / 2, wide, tall, 0, 0, 1, 1, 14, fade(WHITE, in));
+	} else if (c)
 		fill_image(&c->texture, (float)c->width / c->height, false, ax, y, aw, h, radius, fade(WHITE, in));
 	else
 		ui_icon(shop_symbol(i), x + w * 0.78f - 72, y + h / 2 - 72, 144, 0x50FFFFFF);
@@ -524,7 +530,7 @@ static float shop_main_button(int i, float x, float y, bool lit)
 	}
 	const bool busy = port_busy(i);
 	const int state = port_state(i);
-	const UiIcon icon = port_queued(i) ? ICON_CLOCK : busy || state == PORT_NEW || state == PORT_BROKEN ? ICON_DOWNLOAD : state == PORT_LACKS ? ICON_FILE : ICON_PLAY;
+	const UiIcon icon = port_queued(i) ? ICON_CLOCK : busy || state == PORT_NEW || state == PORT_BROKEN ? ICON_DOWNLOAD : ICON_PLAY;
 	return shop_button(x, y, icon, shop_action(i), true, lit, busy ? package_progress() : 0);
 }
 
@@ -706,7 +712,7 @@ static void shop_side(float bottom)
 		shop_tile(i, x + 8, y + 8, 48, 58, l->r_small);
 		ui_text(x + 68, y + (busy ? 10 : 16), UI_BOLD, ink, w - 74, shop_name(i));
 		ui_text(x + 68, y + (busy ? 33 : 39), UI_SMALL, soft, w - 74,
-			t ? theme_loading(t) ? "Baixando" : theme_in_use(t) ? "Em uso" : t->newer ? "Tem versão nova" : "Tema" : busy ? port_doing() : port_queued(i) ? port_queue_text(i) : port_state(i) == PORT_DONE ? port_old(i) ? "Tem versão nova" : "Pronto" : port_state(i) == PORT_LACKS ? "Falta arquivo" : "Parou no meio");
+			t ? theme_loading(t) ? "Baixando" : theme_in_use(t) ? "Em uso" : t->newer ? "Tem versão nova" : "Tema" : busy ? port_doing() : port_queued(i) ? port_queue_text(i) : port_state(i) == PORT_DONE ? port_old(i) ? "Tem versão nova" : "Pronto" : "Parou no meio");
 		if (busy) {
 			ui_round(x + 68, y + 57, w - 80, 5, 2.5f, fade(ink, 0.25f), fade(ink, 0.25f));
 			ui_round(x + 68, y + 57, (w - 80) * package_progress(), 5, 2.5f, ink, ink);
@@ -838,7 +844,7 @@ static void draw_shop_list(int i, uint32_t mood)
 	shop_side(l->row + l->tall);
 	char where[64];
 	snprintf(where, sizeof where, "%d de %d%s", place_of(row, n, i) + 1, n,
-		shop_tab == TAB_THEMES && looks_failed() ? ", sem conexão para ver os da comunidade" : "");
+		shop_tab == TAB_THEMES && looks_failed() ? ", sem conexão para ver os da comunidade" : !ports_count() ? ports_failed() ? ", a lista de programas não veio" : ", buscando os programas" : "");
 	const ThemeItem *t = theme_of(i);
 	if (t) {
 		Hint list[5];
@@ -1095,21 +1101,15 @@ static void draw_shop_details(int i, uint32_t mood)
 	}
 	// ficha
 	const Port *p = port_at(i);
-	char size[24], where[128], needs[72];
+	char size[24], gets[24];
 	size_text(p->size, size, sizeof size);
-	snprintf(where, sizeof where, "%s", p->folder);
-	char *slash = strchr(where, '\\');
-	if (slash) {
-		char rest[96];
-		snprintf(rest, sizeof rest, "%s", slash + 1);
-		snprintf(slash, sizeof where - (size_t)(slash - where), ", %s", strrchr(rest, '\\') ? strrchr(rest, '\\') + 1 : rest);
-	}
-	snprintf(needs, sizeof needs, "%s", p->needs[0] ? p->needs : "Nada seu");
-	if (needs[0] >= 'a' && needs[0] <= 'z')
-		needs[0] = (char)(needs[0] - 32);
+	if (p->downloads >= 1000)
+		snprintf(gets, sizeof gets, "%u mil", (unsigned)(p->downloads / 1000));
+	else
+		snprintf(gets, sizeof gets, "%u", (unsigned)p->downloads);
 	const struct {
 		const char *name, *text;
-	} facts[] = { { "Precisa de", needs }, { "Tamanho", size }, { "Versão", p->version }, { "Vai para", where }, { "Feito por", p->author },
+	} facts[] = { { "Feito por", p->author }, { "Versão", p->version }, { "Atualizado em", p->updated }, { "Tamanho", size }, { "Downloads", gets },
 		{ "Licença", p->licence } };
 	const float step = l->w / 6;
 	for (int k = 0; k < 6; k++) {
@@ -1124,59 +1124,7 @@ static void draw_shop_details(int i, uint32_t mood)
 	const char *act = port_busy(i) ? "Cancelar" : buttons[shop_pressed] == PB_MAIN ? shop_action(i) : pressed_names[buttons[shop_pressed]];
 	const Hint list[] = { { port_busy(i) ? "X" : "A", act }, { "B", "Voltar" } };
 	const bool none = port_busy(i) ? !cancel : port_queued(i) && buttons[shop_pressed] == PB_MAIN;
-	shop_hints(list + none, 2 - none, "Baixa direto da página oficial do projeto", true);
-}
-
-static void draw_port_lacks(int i, uint32_t mood)
-{
-	const ShopLook *l = shop_look();
-	const Port *p = port_at(i);
-	shop_page(i, mood, 0.62f);
-	char title[96], line[4][128], text[3][200], ip[32];
-	shop_status(i, title, sizeof title);
-	shop_title(l->x, 92, l->title == UI_WIDE ? 0.9f : l->title == UI_POSTER ? 0.84f : 0.8f, 700, title);
-	const float grow = l->title == UI_WIDE ? 0.9f : 0.84f;
-	float y = 100 + l->high * grow;
-	char about[160];
-	snprintf(about, sizeof about, strstr(p->needs, " seu") ? "O %s já está instalado. O resto é seu: copie do PC."
-		: "O %s já está instalado. Esta parte vem de outro lugar.", p->name);
-	int n = split_lines(line, UI_BODY, 1, 560, 2, about);
-	for (int k = 0; k < n; k++, y += 26)
-		ui_text(l->x, y, UI_BODY, WHITE, 0, line[k]);
-	y += 22;
-	char pick_up[64];
-	snprintf(pick_up, sizeof pick_up, "Pegue %s", p->lacks);
-	snprintf(text[0], sizeof text[0], "%s", p->tip);
-	if (!ftp_on || !ftp_allowed)
-		snprintf(text[1], sizeof text[1], "O FTP está desligado. Ligue em Configurações, Rede, ou use um pendrive.");
-	else if (online(ip))
-		snprintf(text[1], sizeof text[1], "Num programa de FTP, abra %s, porta 2121. Um pendrive também serve.", ip);
-	else
-		snprintf(text[1], sizeof text[1], "Falta ligar o Xbox na rede. Um pendrive também serve.");
-	// "roms\*" quer dizer dentro da pasta roms
-	char sub[96];
-	snprintf(sub, sizeof sub, "%s", p->check);
-	sub[strcspn(sub, "|")] = 0;
-	char *star = strstr(sub, "\\*");
-	if (star)
-		*star = 0;
-	snprintf(text[2], sizeof text[2], "Hdd1\\%s%s%s", p->folder, star ? "\\" : "", star ? sub : "");
-	const char *const steps[] = { pick_up, "Abra o Xbox no PC pelo FTP", "Copie para esta pasta do HD" };
-	for (int k = 0; k < 3; k++) {
-		char number[4];
-		snprintf(number, sizeof number, "%d", k + 1);
-		if (l->title == UI_POSTER)
-			ui_text(l->x, y + 3, UI_POSTER_SMALL, WHITE, 0, number);
-		else
-			ui_text(l->x, y - 4, UI_TITLE, WHITE, 0, number);
-		ui_text(l->x + 52, y, UI_NAME, WHITE, 600, steps[k]);
-		n = split_lines(line, UI_BODY, 1, 540, 3, text[k]);
-		for (int j = 0; j < n; j++)
-			ui_text(l->x + 52, y + 30 + j * 24, UI_BODY, 0xFFE3E5E7, 0, line[j]);
-		y += 30 + n * 24 + 18;
-	}
-	shop_button(l->x, y + 4, ICON_CHECK, port_asked > 0 ? "Procurando..." : "Já copiei", true, false, 0);
-	shop_hints((const Hint[]){ { "A", "Já copiei" }, { "B", "Deixar para depois" } }, 2, NULL, true);
+	shop_hints(list + none, 2 - none, "Da Homebrew App Store, fortheusers.org", true);
 }
 
 static void draw_shop_remove(int i)
@@ -1188,7 +1136,7 @@ static void draw_shop_remove(int i)
 	snprintf(line, sizeof line, "Remover %s?", shop_name(i));
 	ui_text(x + 32, y + 30, UI_HEAD, WHITE, w - 64, line);
 	const ThemeItem *t = theme_of(i);
-	ui_text(x + 32, y + 74, UI_BODY, 0xFFE3E5E7, w - 64, !t ? "Sai do HD só o que a loja instalou."
+	ui_text(x + 32, y + 74, UI_BODY, 0xFFE3E5E7, w - 64, !t ? "Sai do cartão só o que a loja instalou."
 		: theme_in_use(t) ? "É o tema de agora: a dash volta para o SteamOS." : "Ele sai da lista de temas.");
 	ui_text(x + 32, y + 100, UI_BODY, 0xFFE3E5E7, w - 64, t ? "Dá para instalar de novo quando quiser." : "Os arquivos que você copiou continuam lá.");
 	const float b = y + h - 28 - shop_button_high(), used = shop_key_button(x + 32, b, "A", "Remover", true);
@@ -1207,8 +1155,6 @@ static void draw_shop(void)
 	const uint32_t mood = wall_now(shop_mood(i));
 	if (under_it == SHOP_DETAILS)
 		draw_shop_details(i, mood);
-	else if (under_it == SHOP_LACKS)
-		draw_port_lacks(i, mood);
 	else if (under_it == SHOP_GRID)
 		draw_shop_grid(i, mood);
 	else

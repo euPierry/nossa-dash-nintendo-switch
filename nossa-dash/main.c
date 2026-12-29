@@ -379,8 +379,7 @@ static bool add_if_title(const char *folder, const char *name)
 		for (int k = 0; k < hidden_count; k++)
 			skip |= same_path(hidden[k], path);
 		if (!skip && found_count < MAX_ITEMS) {
-			if (!package_title(folder, found[found_count].first_name, sizeof found[found_count].first_name))
-				pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
+			pretty_name(found[found_count].first_name, sizeof found[found_count].first_name, name);
 			// tudo das pastas de jogos é jogo (ports e indies não têm TitleID de editora), menos os programas conhecidos
 			found[found_count].first_game = scanning_games && !is_program(name);
 			snprintf(found[found_count].path, sizeof found[found_count].path, "%s", path);
@@ -1454,8 +1453,6 @@ static void shop_do(int i)
 	const int state = port_state(i);
 	if (state == PORT_NEW || state == PORT_BROKEN) {
 		get_port(i);
-	} else if (state == PORT_LACKS) {
-		shop = SHOP_LACKS;
 	} else if ((package_busy() || ports_waiting()) && !(open_anyway == i && toast_frames > 0)) {
 		open_anyway = i;
 		toast("Abrir agora cancela os downloads. Aperte A de novo para abrir");
@@ -1464,7 +1461,6 @@ static void shop_do(int i)
 		open_anyway = -1;
 		port_program(i, path, sizeof path);
 		launch(path);
-		toast("Não consegui abrir. Tente baixar de novo");
 	}
 }
 
@@ -1569,13 +1565,6 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 			else
 				ask_remove(i);
 		}
-	} else if (shop == SHOP_LACKS) {
-		if (pressed & INPUT_GAMEPAD_B)
-			shop = shop_home;
-		else if ((pressed & INPUT_GAMEPAD_A) && !port_asked) {
-			ports_look();
-			port_asked = 45;
-		}
 	} else if (pressed & INPUT_GAMEPAD_B) {
 		shop = shop_from;
 	} else if (pressed & INPUT_GAMEPAD_A) {
@@ -1591,12 +1580,17 @@ static void input_shop(uint16_t pressed, int dx, int dy)
 // O que terminou em segundo plano, uma vez por quadro, com a loja aberta ou não.
 static void shop_frame(void)
 {
-	char kept[16] = "", line[96];
+	char kept[sizeof port_at(0)->id] = "", line[128];
 	themes_frame();
 	const bool on_port = shop_sel < THEME_AT;
 	if (on_port && shop_sel < ports_count())
 		snprintf(kept, sizeof kept, "%s", port_at(shop_sel)->id);
-	if (ports_frame(view == SHOP || (view >= MENU && under == SHOP)) && on_port) {
+	const bool empty = !ports_count(), arrived = ports_frame(view == SHOP || (view >= MENU && under == SHOP));
+	if (arrived && empty && !on_port && shop == SHOP_LIST && shop_tab == TAB_ALL && !on_mine) {
+		// a loja abriu só com os temas, e agora chegaram os programas: começa do começo
+		if (ports_count())
+			shop_pick(0);
+	} else if (arrived && on_port) {
 		// a lista nova pode estar em outra ordem
 		shop_sel = 0;
 		for (int i = 0; i < ports_count(); i++)
@@ -1615,19 +1609,12 @@ static void shop_frame(void)
 		}
 		// espera olhar o HD antes de contar, para a tela não voltar a "Baixar" por um instante
 		const int now = i < 0 ? -1 : port_state(i);
-		if (i >= 0 && port_waits < 180 && (gone ? now != PORT_NEW : now != PORT_LACKS && (now != PORT_DONE || port_old(i))))
+		if (i >= 0 && port_waits < 180 && (gone ? now != PORT_NEW : now != PORT_DONE || port_old(i)))
 			return;
 		port_waits = 0;
 		snprintf(line, sizeof line, gone ? package_left_over() ? "%s removido. Os seus arquivos ficaram na pasta" : "%s removido" : "%s instalado", name);
 		package_seen();
-		// a tela do que falta já diz que instalou; com mais gente na fila, não atrapalha quem está escolhendo
-		if (!gone && now == PORT_LACKS && view == SHOP && i == shop_sel && shop != SHOP_REMOVE && !ports_waiting()) {
-			shop = SHOP_LACKS;
-		} else {
-			if (!gone && now == PORT_LACKS)
-				snprintf(line, sizeof line, "%s instalado. Ainda falta copiar arquivos", name);
-			toast(line);
-		}
+		toast(line);
 	} else if (state == PACKAGE_FAILED || state == PACKAGE_CANCELLED) {
 		if (ports_retry())
 			snprintf(line, sizeof line, "A internet falhou. %s volta para a fila", name);
@@ -1636,14 +1623,6 @@ static void shop_frame(void)
 		toast(line);
 		package_seen();
 		ports_look();
-	}
-	if (view == SHOP && shop == SHOP_LACKS && shop_sel < THEME_AT && port_state(shop_sel) == PORT_DONE) {
-		shop = shop_home;
-		port_asked = 0;
-		toast("Achei os arquivos. É só jogar");
-	} else if (port_asked > 0 && --port_asked == 0 && view == SHOP && shop == SHOP_LACKS) {
-		snprintf(line, sizeof line, "Ainda não achei %s nessa pasta", port_at(shop_sel)->lacks);
-		toast(line);
 	}
 }
 

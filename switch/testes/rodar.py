@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Desenha no PC as telas da dash do Switch e guarda as imagens. Precisa do gcc (ou clang) e do Pillow.
-uso: rodar.py <pasta de saída>
+uso: rodar.py <pasta de saída> [estilo...]
 Os jogos são inventados e as capas, desenhadas aqui."""
-import os, re, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 AQUI = Path(__file__).resolve().parent
 SWITCH, DASH = AQUI.parent, AQUI.parent.parent / 'nossa-dash'
-FONTES = ['main.c', 'ui.c', 'covers.c', 'looks.c', 'work.c', 'community.c', 'ftp.c', 'pipe.c']
+FONTES = ['main.c', 'ui.c', 'covers.c', 'looks.c', 'work.c', 'community.c', 'ftp.c', 'pipe.c', 'ports.c', 'package.c']
 ESTILOS = ['tahoe', 'steamos', 'ps5', 'xbox-series', 'switch-2', 'catalogo', 'xbox-360', 'paineis', 'estante']
 JOGOS = ['Lua de Papel', 'Corrida Neon', 'Vale das Raposas', 'Nave Perdida', 'Reino de Vidro', 'Ilha do Farol', 'Pixel Futebol', 'Torre Azul']
 CORES = [((38, 48, 110), (240, 200, 120)), ((60, 10, 80), (0, 230, 220)), ((40, 100, 60), (240, 130, 50)), ((15, 20, 40), (150, 170, 255)),
@@ -39,10 +39,22 @@ def copia_fontes(para):
     os.symlink(SWITCH, para / 'switch')
 
 
-def compila(t):
+def monta_loja(para):
+    """Uma loja inventada. PORTE_SERVIDOR já definido usa outra pasta, como uma cópia da de verdade."""
+    itens = []
+    for i, (nome, tipo) in enumerate([(n, 'game') for n in JOGOS] + [('Emulador Azul', 'emu'), ('Arquivos do Cartão', 'tool'), ('Tocador', 'tool')]):
+        ident = f'item{i}'
+        (para / 'packages' / ident).mkdir(parents=True)
+        capa(i % len(CORES)).resize((256, 150 if i % 2 else 256)).save(para / 'packages' / ident / 'icon.png')
+        itens.append({'name': ident, 'title': nome, 'author': 'Alguém', 'category': tipo, 'version': '1.0', 'license': 'MIT', 'description': 'Uma frase curta sobre o programa.',
+                      'binary': f'/switch/{ident}/{ident}.nro', 'updated': '01/12/2026', 'filesize': 5000, 'extracted': 9000, 'app_dls': 90000 // (i + 1), 'md5': '0' * 32})
+    (para / 'repo.json').write_text(json.dumps({'packages': itens}))
+
+
+def compila(t, nome='dash', da_dash=FONTES, do_switch=('comum.c', 'ausente.c', 'rede.c', 'testes/tela_pc.c')):
     copia_fontes(t)
-    dash = t / 'dash'
-    fontes = [t / 'nossa-dash' / f for f in FONTES] + [t / 'switch' / f for f in ('comum.c', 'ausente.c', 'rede.c', 'testes/tela_pc.c')]
+    dash = t / nome
+    fontes = [t / 'nossa-dash' / f for f in da_dash] + [t / 'switch' / f for f in do_switch]
     opcoes = ['-std=gnu17', '-D_GNU_SOURCE=', '-DNOSSA_SWITCH', '-g', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-format-truncation',
               '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/nossa-dash']
     def um(f):
@@ -50,7 +62,7 @@ def compila(t):
         return str(t / (f.stem + '.o'))
     with ThreadPoolExecutor(os.cpu_count()) as p:
         objetos = list(p.map(um, fontes))
-    subprocess.run(['gcc', '-fsanitize=address,undefined', *objetos, '-lm', '-lpthread', '-o', str(dash)], check=True)
+    subprocess.run(['gcc', '-fsanitize=address,undefined', *objetos, '-lm', '-lz', '-lcrypto', '-lpthread', '-o', str(dash)], check=True)
     return dash
 
 
@@ -60,8 +72,11 @@ def main():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         dash = compila(t)
+        if 'PORTE_SERVIDOR' not in os.environ:
+            monta_loja(t / 'servidor')
+            os.environ['PORTE_SERVIDOR'] = str(t / 'servidor')
         with ThreadPoolExecutor(os.cpu_count()) as p:
-            list(p.map(lambda x: roda(t, dash, saida, *x), enumerate(ESTILOS)))
+            list(p.map(lambda x: roda(t, dash, saida, *x), ((e, x) for e, x in enumerate(ESTILOS) if x in (sys.argv[2:] or ESTILOS))))
 
 
 def roda(t, dash, saida, e, estilo):
@@ -78,10 +93,15 @@ def roda(t, dash, saida, e, estilo):
     (pasta / 'dados.txt').write_text(f'E {e}\nI 1FF\nK 0\n')
     # depois da procura: início, biblioteca (R troca de área) e configurações (menu)
     roteiro = casa / 'roteiro.txt'
+    # neste estilo a loja é o primeiro botão da barra; nos outros, o quarto do menu
+    ate_loja = '700 0002\n780 1000\n' if estilo == 'switch-2' else '700 0010\n730 0002\n745 0002\n760 0002\n780 1000\n'
     roteiro.write_text(f'260 foto {estilo}-inicio.ppm\n270 0008\n274 0008\n420 foto {estilo}-andar.ppm\n'
                        f'430 0010\n470 foto {estilo}-menu.ppm\n480 2000\n490 0200\n560 foto {estilo}-direita.ppm\n'
                        # o botão HOME com o menu aberto por cima de outra área: tem de voltar ao começo
-                       f'570 0010\n590 casa\n680 foto {estilo}-volta.ppm\n690 fim\n')
+                       f'570 0010\n590 casa\n680 foto {estilo}-volta.ppm\n'
+                       # a loja, pelo menu: destaque, grade e a página de um item
+                       f'{ate_loja}1100 foto {estilo}-loja.ppm\n1105 0002\n1300 foto {estilo}-loja-grade.ppm\n'
+                       f'1305 0008\n1320 1000\n1420 foto {estilo}-loja-item.ppm\n1430 fim\n')
     r = subprocess.run([str(dash)], cwd=t / estilo, env={**os.environ, 'PORTE_ROTEIRO': 'casa/roteiro.txt', 'ASAN_OPTIONS': 'detect_leaks=0'},
                        capture_output=True, text=True, timeout=60)
     erros = [l for l in r.stderr.splitlines() if 'runtime error' in l or 'ERROR' in l]

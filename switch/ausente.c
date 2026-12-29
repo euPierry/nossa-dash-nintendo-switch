@@ -1,13 +1,12 @@
-// Partes da dash que ainda não foram trazidas para o Switch: cópia de disco, Loja, chat e downloads.
+// Partes da dash que ainda não foram trazidas para o Switch: cópia de disco e chat.
 // Respondem como se não houvesse conexão.
 #include "../nossa-dash/chat.h"
 #include "../nossa-dash/community.h"
-#include "../nossa-dash/package.h"
-#include "../nossa-dash/ports.h"
 #include "../nossa-dash/transfer.h"
 #include "../nossa-dash/update.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define NOT_YET "Ainda não disponível no Switch"
@@ -32,50 +31,50 @@ void update_cancel(void) {}
 bool update_cancelling(void) { return false; }
 void update_repair(void) {}
 const char *update_program(void) { return ""; }
-int update_get(const char *address, uint8_t *to, size_t room) { (void)address; (void)to; (void)room; return -1; }
+// Nos testes a internet é uma pasta: https://lugar/a/b vira $PORTE_SERVIDOR/a/b.
+static FILE *served(const char *address)
+{
+	const char *folder = getenv("PORTE_SERVIDOR"), *path = strstr(address, "://");
+	char full[600];
+	path = path ? strchr(path + 3, '/') : NULL;
+	if (!folder || !path)
+		return NULL;
+	snprintf(full, sizeof full, "%s%s", folder, path);
+	return fopen(full, "rb");
+}
+int update_get(const char *address, uint8_t *to, size_t room)
+{
+	FILE *f = served(address);
+	if (!f)
+		return -1;
+	const size_t n = fread(to, 1, room, f);
+	const bool whole = fgetc(f) == EOF;
+	fclose(f);
+	return whole && n ? (int)n : -1;
+}
+int update_pull(const char *address, uint32_t most, uint32_t *size, UpdateSink put, void *context, const volatile bool *stop)
+{
+	FILE *f = served(address);
+	uint8_t part[5000];
+	size_t n;
+	*size = 0;
+	if (!f)
+		return -1;
+	bool ok = true;
+	while (ok && (n = fread(part, 1, sizeof part, f)) > 0) {
+		ok = !*stop && *size + n <= most && put(context, part, n);
+		*size += (uint32_t)n;
+	}
+	fclose(f);
+	return ok ? (int)*size : -1;
+}
 int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop)
 {
-	(void)address, (void)size, (void)put, (void)context, (void)stop;
-	return -1;
+	uint32_t got;
+	return update_pull(address, size, &got, put, context, stop) == (int)size ? (int)size : -1;
 }
 const char *update_why(int result) { (void)result; return NOT_YET; }
 #endif
-
-bool package_install(const Package *p) { (void)p; return false; }
-void package_cancel(void) {}
-int package_state(void) { return PACKAGE_IDLE; }
-bool package_busy(void) { return false; }
-float package_progress(void) { return 0; }
-const char *package_error(void) { return NOT_YET; }
-bool package_try_again(void) { return false; }
-void package_seen(void) {}
-int package_look(const char *folder, char *version, size_t size) { (void)folder; if (size) version[0] = 0; return PACKAGE_NONE; }
-bool package_remove(const char *folder) { (void)folder; return false; }
-bool package_left_over(void) { return false; }
-bool package_title(const char *folder, char *out, size_t size) { (void)folder; (void)out; (void)size; return false; }
-bool package_owns(const char *folder, const char *name) { (void)folder; (void)name; return false; }
-
-bool ports_frame(bool seen) { (void)seen; return false; }
-void ports_start(void) {}
-void ports_look(void) {}
-bool ports_looked(void) { return true; }
-int ports_count(void) { return 0; }
-const Port *port_at(int i) { static const Port none; (void)i; return &none; }
-int port_state(int i) { (void)i; return PORT_NEW; }
-bool port_old(int i) { (void)i; return false; }
-bool port_by_hand(int i) { (void)i; return false; }
-bool port_has_art(int i, bool banner) { (void)i; (void)banner; return false; }
-void port_art(int i, char *out, size_t size) { (void)i; if (size) out[0] = 0; }
-void port_program(int i, char *out, size_t size) { (void)i; if (size) out[0] = 0; }
-bool port_install(int i) { (void)i; return false; }
-bool port_remove(int i) { (void)i; return false; }
-int port_place(int i) { (void)i; return 0; }
-bool port_leaving(int i) { (void)i; return false; }
-void port_unqueue(int i) { (void)i; }
-int ports_waiting(void) { return 0; }
-bool ports_retry(void) { return false; }
-int port_working(void) { return -1; }
-bool ports_space(float *free_gb, float *total_gb) { (void)free_gb; (void)total_gb; return false; }
 
 void chat_start(const char *host, int port, const char *nick, const char *lobby) { (void)host; (void)port; (void)nick; (void)lobby; }
 void chat_stop(void) {}

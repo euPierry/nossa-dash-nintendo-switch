@@ -38,9 +38,9 @@ static int door_sel[HOME_PAGES];
 static const Door *page_doors(int *n)
 {
 	static const Door shop_doors[] = {
-		{ "Loja", "Ports, emuladores, programas e temas", ICON_BAG, TO_SHOP, TAB_ALL },
+		{ "Loja", "Jogos, emuladores, programas e temas", ICON_BAG, TO_SHOP, TAB_ALL },
 		{ "Temas", "Outras caras para a dash", ICON_PALETTE, TO_SHOP, TAB_THEMES },
-		{ "Ports", "Jogos feitos de novo para o Xbox 360", ICON_PAD, TO_SHOP, TAB_PORTS },
+		{ "Jogos", "Livres, para baixar e jogar", ICON_PAD, TO_SHOP, TAB_PORTS },
 		{ "Emuladores", "Jogos de outros consoles", ICON_CPU, TO_SHOP, TAB_EMULATORS },
 		{ "Programas", "Vídeo, música, rede e ferramentas", ICON_APPS, TO_SHOP, TAB_APPS },
 		{ "Instalados", "O que você já baixou", ICON_CHECK_FULL, TO_SHOP, TAB_MINE },

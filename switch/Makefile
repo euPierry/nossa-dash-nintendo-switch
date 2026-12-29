@@ -9,15 +9,15 @@ export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITPRO)/devkitA64/bin:$(PATH)
 DASH     := ../nossa-dash
 BUILD    := build
 VERSAO   ?= 0.0
-FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c) comum.c ausente.c sistema_switch.c casa_switch.c ensaio.c rede.c tela_switch.c
+FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c ports.c package.c) comum.c ausente.c sistema_switch.c casa_switch.c ensaio.c rede.c tela_switch.c
 OBJETOS  := $(addprefix $(BUILD)/,$(notdir $(FONTES:.c=.o)))
-VPATH    := $(DASH) .
+VPATH    := $(DASH) . abridor
 
 ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS   := -std=gnu23 -O2 -g -Wall -Wextra -Wframe-larger-than=60000 -Wno-unused-function -Wno-format-truncation -ffunction-sections -fdata-sections $(ARCH) \
             -D__SWITCH__ -D_GNU_SOURCE= -DNOSSA_SWITCH -DNOSSA_VERSAO='"$(VERSAO)"' -include caminho.h -Iinc -I. -I$(DASH) -I$(LIBNX)/include -I$(DEVKITPRO)/portlibs/switch/include --embed-dir=$(BUILD) --embed-dir=$(DASH)
 LDFLAGS  := -specs=$(LIBNX)/switch.specs -g $(ARCH) -Wl,--gc-sections -L$(LIBNX)/lib -L$(DEVKITPRO)/portlibs/switch/lib
-LIBS     := -lmbedtls -lmbedx509 -lmbedcrypto -ldeko3dd -lnx -lm
+LIBS     := -lmbedtls -lmbedx509 -lmbedcrypto -lz -ldeko3dd -lnx -lm
 
 all: nossa-dash.nro menu.nsp
 
@@ -39,6 +39,21 @@ menu.nsp: $(BUILD)/menu.elf menu.json
 	npdmtool menu.json $(BUILD)/exefs/main.npdm
 	build_pfs0 $(BUILD)/exefs $@
 
+# abre um .nro direto pela dash; vai dentro dela
+$(BUILD)/abridor.elf: $(BUILD)/abridor.o
+	$(CC) $(LDFLAGS) $^ -lnx -lm -o $@
+
+# o mesmo programa com os dois números que a janela da eShop tem, conforme a versão do sistema
+$(BUILD)/abridor-%.nsp: $(BUILD)/abridor.elf abridor/abridor.json
+	mkdir -p $(BUILD)/abridor-$*
+	elf2nso $< $(BUILD)/abridor-$*/main
+	sed 's/010000000000100B/$*/' abridor/abridor.json > $(BUILD)/abridor-$*.json
+	npdmtool $(BUILD)/abridor-$*.json $(BUILD)/abridor-$*/main.npdm
+	build_pfs0 $(BUILD)/abridor-$* $@
+
+$(BUILD)/casa_switch.o: $(BUILD)/abridor-010000000000100B.nsp $(BUILD)/abridor-0100000000001042.nsp
+$(BUILD)/ports.o: $(DASH)/frases.txt
+
 $(BUILD)/tela_switch.o: $(BUILD)/tela_vert.dksh $(BUILD)/tela_frag.dksh
 
 $(BUILD)/main.o $(BUILD)/nossa-dash.nacp: $(BUILD)/versao
@@ -59,5 +74,6 @@ $(BUILD):
 
 clean:
 	rm -rf $(BUILD) nossa-dash.nro menu.nsp
+.SECONDARY:
 .PHONY: all clean FORCE
--include $(OBJETOS:.o=.d)
+-include $(OBJETOS:.o=.d) $(BUILD)/abridor.d

@@ -98,6 +98,7 @@ typedef struct {
 	UpdateSink put;
 	void *context;
 	const volatile bool *stop;
+	uint32_t *size; // não é NULL: qualquer tamanho até room serve, e ele vem para cá
 } Flow;
 
 // O resto da resposta em pedaços, começando pelo que já veio junto dos cabeçalhos.
@@ -130,7 +131,7 @@ static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host
 		*colon = 0;
 		snprintf(port, sizeof port, "%s", colon + 1);
 	}
-	if (!any_host && (colon || (!ends(host, "github.com") && !ends(host, "githubusercontent.com"))))
+	if (!any_host && (colon || (!ends(host, "github.com") && !ends(host, "githubusercontent.com") && !ends(host, "fortheusers.org"))))
 		return GOT_UNSAFE;
 
 	int result = GOT_FAILED;
@@ -204,7 +205,9 @@ static int ask(TlsBase *safe, char *url, uint8_t *to, size_t room, bool any_host
 	if (!total || total > room || ready > total)
 		goto end;
 	if (flow) {
-		result = total == room ? pour(&ssl, flow, (const uint8_t *)body, ready, total) : GOT_FAILED;
+		if (flow->size)
+			*flow->size = (uint32_t)total;
+		result = flow->size || total == room ? pour(&ssl, flow, (const uint8_t *)body, ready, total) : GOT_FAILED;
 		goto end;
 	}
 	memcpy(to, body, ready);
@@ -281,12 +284,17 @@ static int fetch_url(const char *address, uint8_t *to, size_t room, bool any_hos
 
 int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop)
 {
-	return fetch_url(address, NULL, size, false, &(Flow){ put, context, stop });
+	return fetch_url(address, NULL, size, false, &(Flow){ put, context, stop, NULL });
+}
+
+int update_pull(const char *address, uint32_t most, uint32_t *size, UpdateSink put, void *context, const volatile bool *stop)
+{
+	return fetch_url(address, NULL, most, false, &(Flow){ put, context, stop, size });
 }
 
 const char *update_why(int result)
 {
-	return result == GOT_NO_NET ? "Sem conexão com o GitHub. Confira a rede e tente de novo."
+	return result == GOT_NO_NET ? "Sem conexão com a internet. Confira a rede e tente de novo."
 		: result == GOT_UNSAFE	? "A conexão não passou na conferência de segurança."
 		: result == GOT_MISSING ? "O arquivo não está mais no endereço oficial."
 								: "O download parou no meio. Tente de novo.";

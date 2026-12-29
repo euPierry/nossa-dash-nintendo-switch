@@ -39,6 +39,11 @@ void xsdk_log_write(const char *format, ...)
 {
 	static bool started;
 	pthread_mutex_lock(&log_lock);
+	if (!started) {
+		// o da última vez fica guardado, para se saber por que o console parou
+		remove("game:\\registro-anterior.txt");
+		rename("game:\\registro.txt", "game:\\registro-anterior.txt");
+	}
 	FILE *f = fopen("game:\\registro.txt", started ? "a" : "w");
 	started = true;
 	if (f) {
@@ -375,7 +380,7 @@ void xsdk_launch(const char *path, const void *data, uint32_t size)
 		if (!strncmp(path, "nx:\\", 4))
 			casa_jogo(strtoull(path + 4, NULL, 16));
 		else
-			casa_homebrew();
+			casa_programa(path);
 		return;
 	}
 	if (!strncmp(path, "nx:\\", 4)) {

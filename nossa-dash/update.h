@@ -22,7 +22,7 @@ bool update_cancelling(void);
 void update_repair(void);
 const char *update_program(void); // o arquivo desta dash, para abrir de novo quando estiver pronta
 
-// Baixa um arquivo do GitHub (só github.com e githubusercontent.com) por HTTPS. Bloqueia: chame numa thread.
+// Baixa um arquivo do GitHub (só github.com, githubusercontent.com e fortheusers.org) por HTTPS. Bloqueia: chame numa thread.
 // Devolve quantos bytes vieram, ou -1.
 int update_get(const char *address, uint8_t *to, size_t room);
 
@@ -30,6 +30,8 @@ int update_get(const char *address, uint8_t *to, size_t room);
 // exatamente size bytes; *stop interrompe. Devolve quantos vieram ou um número negativo, que update_why explica.
 typedef bool (*UpdateSink)(void *context, const uint8_t *from, size_t size);
 int update_stream(const char *address, uint32_t size, UpdateSink put, void *context, const volatile bool *stop);
+// Quando o tamanho não é conhecido antes: aceita até most bytes e põe em size o que o servidor informou.
+int update_pull(const char *address, uint32_t most, uint32_t *size, UpdateSink put, void *context, const volatile bool *stop);
 const char *update_why(int result);
 
 #endif

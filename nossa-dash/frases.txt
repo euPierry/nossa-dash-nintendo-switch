@@ -1,0 +1,246 @@
+RetroNX|Vários emuladores num programa só. Você põe os seus jogos.
+Goldleaf|Gerenciador de arquivos e de títulos do console.
+Edizon|Edita e guarda os saves dos seus jogos.
+appstore|A loja de homebrews original, de onde vem esta lista.
+Checkpoint|Faz cópia dos seus saves e põe de volta quando quiser.
+ftpd|Servidor FTP para mexer no cartão pelo PC.
+ppsspp|Emulador de PSP. Você põe os seus jogos.
+NX-shell|Gerenciador de arquivos do cartão.
+jksv|Guarda e restaura os saves dos seus jogos.
+gcdumptool|Copia os seus cartuchos e jogos para o cartão.
+mGBA|Emulador de Game Boy Advance, Color e Game Boy.
+Moonlight-Switch|Joga no Switch os jogos que rodam no seu PC, pela rede.
+browsenx|Abre o navegador de internet do console.
+melonDS|Emulador de Nintendo DS.
+switch-cheats-updater|Atualiza os arquivos de trapaças dos seus jogos.
+Amiigo|Escolhe e usa amiibos virtuais com o emuiibo.
+UltrahandOverlay|Menu de atalhos que abre por cima dos jogos.
+AmiiboGenerator|Cria amiibos virtuais no console.
+psnes|Emulador de Super Nintendo.
+NXMP|Toca vídeos do cartão, do pendrive e da rede.
+FunkinRewritten|Friday Night Funkin' refeito: o jogo de ritmo das batalhas de rap.
+switch-remote-play|Joga no Switch os jogos que rodam no seu PC.
+SimpleModDownloader|Procura e baixa mods para os seus jogos.
+SimpleModManager|Liga e desliga os mods dos seus jogos.
+lennytube|Abre o YouTube no console.
+sphaira|Menu de homebrew com arquivos, loja e temas.
+Switch_90DNS_Tester|Confere se o console está sem contato com a Nintendo.
+Payload_launcher|Reinicia o console num payload do cartão.
+Switchfin|Assiste aos filmes e séries do seu servidor Jellyfin.
+desmume|Emulador de Nintendo DS. Os jogos vão em switch/desmume/roms.
+sonicroboblast2|Um Sonic em 3D feito por fãs, completo e gratuito.
+pFBA|Emulador de fliperama, o FinalBurn Neo.
+AmiigoMod|Outra versão do Amiigo, para amiibos virtuais.
+NX-Update-Checker|Mostra quais jogos têm atualização ou conteúdo extra.
+botwsaveeditor|Edita o save de Breath of the Wild.
+pplay|Toca vídeos do cartão e da rede.
+moonlight-nx|Joga no Switch os jogos que rodam no seu PC.
+Sonic3-AIR|Sonic 3 & Knuckles refeito para telas largas. Usa o seu jogo da Steam.
+pNES|Emulador de Nintendinho.
+Turnips|Mostra o preço dos nabos em Animal Crossing.
+ldn_mitm|Joga as partidas de rede local pela internet.
+NooDS|Emulador rápido de Nintendo DS e Game Boy Advance.
+solarus|Aventura de Zelda feita por fãs.
+TotKUnexplored|Mostra no mapa o que falta achar em Tears of the Kingdom.
+SkyNX|Transmite os jogos do PC para o Switch.
+wiliwili|Assiste aos vídeos do Bilibili.
+SwitchFTPClient|Copia arquivos de um servidor FTP para o console.
+kgdoom|Doom com mais recursos.
+SaltyNX-Tool|Ajusta as funções do SaltyNX.
+VBA_NEXT|Emulador de Game Boy Advance.
+Neumann|Faz cópia dos saves e põe de volta.
+Homebrew-Details|Mostra e organiza os homebrews do cartão.
+supermariowar-nx|Batalha de Marios para jogar com os amigos.
+AAReboot|Reinicia direto no hekate.
+dOPUS|Gerencia arquivos NSP e XCI.
+NXGallery|Vê o álbum do console pelo celular ou pelo PC.
+SuperModysseyLoader|Instala mods de Super Mario Odyssey.
+scummvm|Roda aventuras clássicas de apontar e clicar.
+vgedit|Editor de textos do cartão.
+MAME-NX|Emulador de fliperama, o MAME 0.72.
+snes9x_2010_nx|Emulador de Super Nintendo.
+snes9x_2010|Emulador de Super Nintendo.
+DDLC|Doki Doki Literature Club, a visual novel que não é o que parece.
+ezRemoteClient|Copia arquivos de FTP, SMB e WebDAV.
+switchXBOXcontroller|Usa o Switch como controle de Xbox no PC.
+DinoRunNX|O jogo do dinossauro do Chrome.
+N-Xplorer|Gerenciador de arquivos com várias ferramentas.
+mtp-server-nx|Mostra o cartão no PC pelo cabo USB.
+MarioBrosNX|Um clone do primeiro Super Mario Bros.
+ComicNX|Lê quadrinhos pela internet.
+laines|Emulador de Nintendinho.
+JC-color-swapper|Muda a cor dos Joy-Cons no sistema.
+Amiiswap|Organiza os seus amiibos virtuais.
+nXDownload|Baixa um arquivo da internet direto para o cartão.
+sys-clk-Editor|Edita os ajustes do sys-clk.
+botw-unexplored|Mostra os koroks e santuários que faltam em Breath of the Wild.
+TsVitch|Assiste a listas de TV pela internet.
+SRB2Kart|Corrida de kart no estilo clássico, com até 16 jogadores.
+Untitled|Apaga vários jogos de uma vez.
+Taisei|Jogo de tiro com chuva de balas, feito por fãs de Touhou.
+taisei|Jogo de tiro com chuva de balas, feito por fãs de Touhou.
+in-home-switching|Transmite a tela do Windows para o Switch.
+nx-locale-switcher|Muda o idioma de um jogo só.
+max_nx|Max Payne no Switch. Usa os arquivos do seu jogo.
+NaziZombiesPortable|O modo zumbi de Call of Duty refeito, completo e gratuito.
+Sonic-CD|Sonic CD refeito a partir do código recuperado. Usa o seu jogo.
+genesisgx|Emulador de Mega Drive, Master System e Game Gear.
+pal|Um RPG chinês clássico.
+CuteManga|Leitor de mangás e quadrinhos.
+switchident-GUI|Mostra as informações do console.
+switchident-console|Mostra as informações do console.
+switch-time|Acerta o relógio do console pela internet.
+doom64|Doom 64 refeito. Usa o seu jogo.
+mame2003|Emulador de fliperama, o MAME 2003.
+mame2000|Emulador de fliperama, o MAME 2000.
+SDLPoP|O Prince of Persia original, de código aberto.
+nxplay|Toca vídeos e músicas.
+picodrive|Emulador de Mega Drive, Sega CD e 32X.
+pynx|Roda programas em Python no console.
+Apollo|Gerenciador de arquivos do cartão.
+switch-smb-client|Copia arquivos entre o Switch e pastas do Windows.
+gdkgba|Emulador de Game Boy Advance que não é mais atualizado.
+NXRemoteLauncher|Abre os jogos do Switch de longe.
+nxquake2|Quake II no Switch. Usa os arquivos do seu jogo.
+xash3d-switch|Roda Half-Life. Usa os arquivos do seu jogo.
+Chocolate-Doom-Launcher|Escolhe os mapas para o Chocolate Doom.
+openrct2|RollerCoaster Tycoon 2 de código aberto. Usa o seu jogo.
+DevilutionX|Diablo no Switch. Usa os arquivos do seu jogo.
+devilution-nx|Diablo no Switch. Usa os arquivos do seu jogo.
+postal|O primeiro Postal no Switch.
+switchnewpipe|Assiste ao YouTube sem propaganda.
+vba-next|Emulador de Game Boy Advance.
+Mod_Manager|Liga e desliga os mods dos seus jogos.
+Cannonball_Switch|O OutRun do fliperama. Usa os arquivos do seu jogo.
+cannonball|O OutRun do fliperama. Usa os arquivos do seu jogo.
+pkDex|Pokédex completa, sem precisar de internet.
+eBookReaderSwitch|Leitor de livros e PDF.
+fheroes2|Heroes of Might and Magic II. Usa os arquivos do seu jogo.
+nxengine|Cave Story, a aventura independente que virou clássico.
+Openlara|O Tomb Raider clássico de código aberto. Usa o seu jogo.
+screen-nx|Envia as capturas de tela para a internet.
+Eevee|Guarda os seus Pokémon fora dos jogos, sem internet.
+2048|Junte os números iguais até chegar a 2048.
+PowertoolsNX|Reinicia ou desliga o console.
+RCMReboot|Reinicia o console em modo RCM.
+RCMRebootInstant|Reinicia na hora em modo RCM.
+FNFSwitchFunkin|Friday Night Funkin' no Switch.
+FNFVSliceNX|A versão nova de Friday Night Funkin', igual à do PC.
+PacManNX|Um clone de Pac-Man.
+khedgb|Emulador de Game Boy Color.
+EasyRPGplayer|Roda jogos feitos no RPG Maker 2000 e 2003.
+NXMilk|Toca músicas com efeitos na tela.
+uae4all2|Emulador de Amiga.
+gearboy|Emulador de Game Boy e Game Boy Color.
+Q3ArenaNX|Quake III Arena no Switch. Usa os arquivos do seu jogo.
+ioquake3nx|Quake III Arena no Switch. Usa os arquivos do seu jogo.
+Snake|O jogo da cobrinha.
+SnakeNX|O jogo da cobrinha.
+SSBUModManager|Organiza os mods de Super Smash Bros. Ultimate.
+openbor|Roda jogos de briga de rua feitos por fãs.
+eduke32|Duke Nukem 3D no Switch. Usa os arquivos do seu jogo.
+NXShare|Vê o álbum do console pelo navegador.
+UpThemAll|Procura atualização de todos os jogos.
+gzdoom|Doom e centenas de mods. Usa os arquivos do seu jogo.
+QuakespasmNX|Quake no Switch. Usa os arquivos do seu jogo.
+nxquake|Quake no Switch. Usa os arquivos do seu jogo.
+SwitchWave|Toca vídeos em alta qualidade.
+ConsoleEditor|Editor de textos simples.
+Reset-Parental-Controls-NX|Tira a senha do controle dos pais.
+SkyMM-NX|Organiza os mods de Skyrim.
+gambatte|Emulador de Game Boy Color.
+McOsu-NX|Treino de osu!, o jogo de ritmo.
+GuitarNX|Jogo de guitarra no estilo Guitar Hero.
+renpy-switch|Roda visual novels feitas em Ren'Py.
+OpenTTD|Monte a sua empresa de transportes: trens, ônibus, navios e aviões.
+Bomberman-SwitchGDX|Um Bomberman feito por fãs.
+BomberManNX|Um clone de Bomberman.
+Bejeweled-NX|Junte três pedras iguais.
+ClawSwitch|Captain Claw, o gato pirata. Usa os arquivos do seu jogo.
+hode|Heart of Darkness no Switch. Usa os arquivos do seu jogo.
+fceumm|Emulador de Nintendinho.
+GameLad|Emulador de Game Boy.
+SPSV|Mostra quanto tempo você jogou cada jogo.
+easypower|Reinicia o console com um toque.
+nso-icon-tool|Cria fotos de perfil com os ícones do Switch Online.
+InternalSpeakers|Usa o som do console com ele no dock.
+Avatool|Troca a foto dos perfis do console.
+pkHouseLocalPokeBank|Um banco para guardar os Pokémon dos seus jogos.
+Super-Haxagon|Desvie das paredes no ritmo: um clone de Super Hexagon.
+openmw|Morrowind de código aberto. Usa os arquivos do seu jogo.
+avp|Alien vs. Predator clássico. Usa os arquivos do seu jogo.
+SimpleModAlchemist|Organiza os mods dos seus jogos.
+stepmania-nx|O jogo de dança StepMania.
+ScratchEverywhere|Roda jogos feitos no Scratch.
+OpenJazzNX|Jazz Jackrabbit no Switch. Usa os arquivos do seu jogo.
+FlashNX|Roda jogos em Flash, os arquivos .swf.
+YTBPlayer|YouTube com o visual do aplicativo de tablet.
+PKSE|Edita os saves de Pokémon.
+Akira|Joga o seu PlayStation 4 ou 5 pela rede.
+tetrisswitch|Um clone de Tetris.
+TetrisNX|Um clone de Tetris.
+pong|O clássico Pong.
+PongNX|O clássico Pong.
+sdl_pong|O clássico Pong.
+HomeBrew-Manager|Organiza os homebrews do cartão.
+RingRacers|Corrida de kart rápida e cheia de técnica, com personagens do Sonic.
+pinballnx|Mesa de pinball.
+Calculator_NX|Calculadora simples.
+CalculateNX|Calculadora simples.
+ScreenTester|Testa as cores e os defeitos da tela.
+Kartswitch|Corrida de kart feita sobre o Sonic Robo Blast 2.
+IRSwitch|Mostra a câmera infravermelha do Joy-Con.
+NX-ntpc|Acerta o relógio pela internet.
+spacenx|Destrua pedras no espaço.
+ebookViewerNX|Leitor de livros.
+BookReader|Leitor de livros que funciona sem internet.
+nx-vvvvvv|VVVVVV, a plataforma em que você inverte a gravidade.
+NXBlood|Blood, o clássico de terror. Usa os arquivos do seu jogo.
+Wolf4SDL-Switch|Wolfenstein 3D no Switch. Usa os arquivos do seu jogo.
+Doom|O Doom clássico. Usa os arquivos do seu jogo.
+minesweeper-NX|Campo minado.
+Minesweeper|Campo minado.
+MinesweeperNX|Campo minado.
+FlappyBirdNX|Um clone de Flappy Bird.
+InvadersNX|Um jogo no estilo Space Invaders.
+SuDokuL|Sudoku.
+SudokuNX|Sudoku.
+TicTacToeNX|Jogo da velha.
+tictactoe|Jogo da velha.
+ArkanoidNX|Quebre os blocos com a bola: Arkanoid.
+twiNX|Assiste às transmissões da Twitch.
+kickNX|Assiste às transmissões da Kick.
+SpotifySwitchRemote|Controla a música do seu Spotify.
+OpenNOW|Joga pelo GeForce NOW.
+LunarNX|Joga o seu Xbox ou PlayStation pela rede.
+StreamFinEX|Assiste aos filmes do Stremio.
+TimerNX|Cronômetro com contagem regressiva.
+Clock-Time|Relógio na tela.
+MusicPlayer2|Toca músicas com capa e letra na tela.
+VGMplayerNX|Toca músicas de videogames antigos.
+SwitchDeck|Transforma o Switch num painel de atalhos para o PC.
+SwitchCast|Mostra a tela do Switch num Chromecast.
+GerenciadorMIL|Baixa traduções em português para os seus jogos.
+SwitchInfoNX|Mostra tudo sobre o sistema e o console.
+nxsysinfo|Mostra tudo sobre o sistema e o console.
+halo-ce-universal|O primeiro Halo no Switch. Usa o disco do seu jogo.
+SystemShock|System Shock no Switch. Usa os arquivos do seu jogo.
+Fake-08|Roda jogos de Pico-8.
+SwitchP8|Emulador de Pico-8.
+CHIP8|Emulador de CHIP-8.
+AXChip8|Emulador de CHIP-8.
+jaguar|Emulador de Atari Jaguar.
+neopop_SDL|Emulador de Neo Geo Pocket.
+Honeydew|Emulador de Nintendo DS, baseado no melonDS.
+TamatoolNX|Emulador do primeiro Tamagotchi.
+J2MENXX|Roda jogos de celular em Java.
+noies|Emulador de Nintendinho.
+PixelWheels|Corrida vista de cima com gráficos em pixels.
+BrogueCE|Desça a masmorra: um roguelike que nunca se repete.
+Flare-Switch-port|RPG de ação visto de cima.
+OpenArenaNX|Tiro em arenas, gratuito e de código aberto.
+Vanilla-Conquer|Command & Conquer no Switch. Usa os arquivos do seu jogo.
+REDRIVER2|Driver 2 no Switch. Usa os arquivos do seu jogo.
+CSE2|Cave Story refeito a partir do código recuperado.
+100boxesNX|Preencha as cem casas. Simples, mas difícil.
+A-Square-Astray|Uma plataforma curta com um quadrado perdido.

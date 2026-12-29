@@ -804,7 +804,7 @@ static void home_ps5(void)
 	ui_text(door ? 64 : ROW + 136, 180, UI_NAME, WHITE, door ? 190 : 700, door ? card ? "Comunidade" : "Loja" : library ? "Biblioteca de jogos" : items[n].name);
 	if (door) {
 		ui_text(64, 466, UI_HUGE, WHITE, 0, card ? "Comunidade" : "Loja");
-		ui_text(66, 547, UI_BODY, 0xC0FFFFFF, 0, card ? "Amigos, chat, salas e jogo online" : "Ports, emuladores e temas para baixar");
+		ui_text(66, 547, UI_BODY, 0xC0FFFFFF, 0, card ? "Amigos, chat, salas e jogo online" : "Jogos, emuladores e temas para baixar");
 		ui_round(64, 596, 286, 62, 31, WHITE, WHITE);
 		centered(207, 613, UI_NAME, 0xFF000000, 0, "Abrir");
 	} else if (library) {
@@ -868,7 +868,7 @@ static void home_xbox(void)
 		ui_round(x, 572, 214, 124, 9, skin[0] && !i ? ACCENT : top[i], skin[0] && !i ? shade(ACCENT, 0.5f) : low[i]);
 		ui_icon(i ? ICON_USERS : ICON_BAG, x + 18, 588, 42, WHITE);
 		ui_text(x + 18, 640, UI_BOLD, WHITE, 180, i ? "Comunidade" : "Loja");
-		ui_text(x + 18, 664, UI_SMALL, 0xD0FFFFFF, 184, i ? "Amigos, chat e salas" : "Ports, temas e mais");
+		ui_text(x + 18, 664, UI_SMALL, 0xD0FFFFFF, 184, i ? "Amigos, chat e salas" : "Jogos, temas e mais");
 		if (zone == Z_DOORS && card == i)
 			ui_ring(x, 572, 214, 124, 9, 3, 4, WHITE);
 	}

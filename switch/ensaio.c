@@ -80,7 +80,7 @@ bool ensaio_aperta(u64 buttons)
 // Com o jogo na frente o FTP para, então ninguém comanda de longe: esta sequência anda sozinha e deixa tudo no registro e em fotos.
 
 static volatile bool running;
-static char wanted[40];
+static char wanted[256];
 static volatile bool asked;
 static int seconds;
 
@@ -173,6 +173,63 @@ const char *ensaio_jogo(const char *what)
 	return "200 veja registro.txt";
 }
 
+// O mesmo para um homebrew: abre, espera, tira uma foto e sai pelo botão HOME.
+static bool until_window(bool open, int ms)
+{
+	for (int t = 0; t < ms && casa_janela() != open; t += 50)
+		wait_ms(50);
+	return casa_janela() == open;
+}
+
+static void *rehearse_program(void *unused)
+{
+	(void)unused;
+	xsdk_log_write("ensaio: abrir %s", wanted);
+	asked = true;
+	if (until_window(true, 15000)) {
+		wait_ms(seconds * 1000);
+		ensaio_foto("game:\\ensaio-1.jpg");
+		if (!casa_janela())
+			xsdk_log_write("ensaio: o programa fechou sozinho");
+		ensaio_aperta(HiddbgNpadButton_Home);
+		if (!until_window(false, 12000)) {
+			xsdk_log_write("ensaio: o botao HOME nao fechou, indo por dentro");
+			casa_pede_home();
+			until_window(false, 12000);
+		}
+		wait_ms(2000);
+		ensaio_foto("game:\\ensaio-2.jpg");
+	}
+	xsdk_log_write("ensaio: fim, programa %s", casa_janela() ? "ainda aberto" : "fechado");
+	running = false;
+	return NULL;
+}
+
+// "15 switch/pasta/programa.nro"
+static const char *ensaio_programa(const char *what)
+{
+	int s = 0, at = 0;
+	if (sscanf(what, "%d %n", &s, &at) < 1 || !what[at])
+		return "501 faltam os segundos e o programa";
+	if (!casa_ativa())
+		return "451 so no lugar do menu HOME";
+	if (running || casa_jogando())
+		return "451 ja ha algo aberto";
+	running = true;
+	seconds = s < 1 ? 1 : s > 120 ? 120 : s;
+	snprintf(wanted, sizeof wanted, "hdd:\\%s", what + at + (what[at] == '/'));
+	for (char *c = wanted; *c; c++)
+		if (*c == '/')
+			*c = '\\';
+	pthread_t thread;
+	if (pthread_create(&thread, NULL, rehearse_program, NULL) != 0) {
+		running = false;
+		return "451 sem memoria";
+	}
+	pthread_detach(thread);
+	return "200 veja registro.txt";
+}
+
 // ---- por que um jogo não abre ----
 
 // Tudo o que o sistema diz de cada jogo, em jogos.txt: onde estão os arquivos e se ele deixa abrir.
@@ -226,6 +283,8 @@ const char *porte_site(const char *arg)
 		return describe_games() ? "200 jogos.txt" : "451 nao gravou";
 	if (!strncasecmp(arg, "GAME ", 5))
 		return ensaio_jogo(arg + 5);
+	if (!strncasecmp(arg, "NRO ", 4))
+		return ensaio_programa(arg + 4);
 	// reiniciar com um jogo aberto perderia o que a pessoa não salvou
 	if (!strncasecmp(arg, "RUN ", 4) && casa_jogando())
 		return "451 ha um jogo aberto";

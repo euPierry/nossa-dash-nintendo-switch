@@ -21,6 +21,7 @@ static AppletApplication game;
 static volatile bool playing; // há um jogo aberto, na frente ou em pausa
 static volatile bool away;    // o jogo está na frente
 static volatile bool wants_home, wants_close;
+static volatile bool window_open; // uma janela do sistema, ou um homebrew, está por cima da dash
 static bool wants_next, to_start;
 static u64 game_id;
 
@@ -28,6 +29,7 @@ bool casa_ativa(void) { return appletGetAppletType() == AppletType_SystemApplet;
 
 bool casa_jogando(void) { return playing; }
 bool casa_na_frente(void) { return away; }
+bool casa_janela(void) { return window_open; }
 void casa_pede_home(void) { wants_home = true; }
 void casa_pede_fim(void) { wants_close = true; }
 
@@ -316,25 +318,128 @@ void casa_jogo(u64 id)
 		porte_avisa("Este jogo não abriu");
 }
 
-// O homebrew entra pelo álbum, que o Atmosphère troca pelo menu de homebrew. De lá a pessoa escolhe o programa.
-void casa_homebrew(void)
+// Uma janela do sistema que não recebe nada além do começo de sempre.
+static Result open_window(AppletId which, const void *data, size_t size)
 {
 	AppletHolder window;
-	Result r = appletCreateLibraryApplet(&window, AppletId_LibraryAppletPhotoViewer, LibAppletMode_AllForeground);
-	if (R_SUCCEEDED(r)) {
-		LibAppletArgs args;
-		libappletArgsCreate(&args, 0x10000);
-		const u8 all = AlbumLaArg_ShowAllAlbumFilesForHomeMenu;
-		r = libappletArgsPush(&args, &window);
-		if (R_SUCCEEDED(r))
-			r = libappletPushInData(&window, &all, sizeof all);
-		if (R_SUCCEEDED(r))
-			run_window(&window);
-		appletHolderClose(&window);
-	}
-	note("homebrew", r);
+	Result r = appletCreateLibraryApplet(&window, which, LibAppletMode_AllForeground);
 	if (R_FAILED(r))
-		porte_avisa("O menu de homebrew não abriu");
+		return r;
+	LibAppletArgs args;
+	libappletArgsCreate(&args, 0x10000);
+	r = libappletArgsPush(&args, &window);
+	if (R_SUCCEEDED(r) && size)
+		r = libappletPushInData(&window, data, size);
+	if (R_SUCCEEDED(r)) {
+		window_open = true;
+		run_window(&window);
+		window_open = false;
+	}
+	appletHolderClose(&window);
+	return r;
+}
+
+// ---- um .nro direto ----
+
+// A janela da eShop é um programa até certa versão do sistema e outro nas novas (no 23.5 é o segundo): o abridor vai nos dois.
+#define ASK "game:\\abrir.txt"
+#define ANSWER "game:\\abriu.txt"
+
+static const u8 opener_old[] = {
+#embed "abridor-010000000000100B.nsp"
+};
+static const u8 opener_new[] = {
+#embed "abridor-0100000000001042.nsp"
+};
+static const struct {
+	const char *folder, *mark;
+	const u8 *data;
+	size_t size;
+} openers[] = { { "hdd:\\atmosphere\\contents\\010000000000100B", "game:\\abridor.txt", opener_old, sizeof opener_old },
+	{ "hdd:\\atmosphere\\contents\\0100000000001042", "game:\\abridor-novo.txt", opener_new, sizeof opener_new } };
+
+static bool same_opener(int k, const char *file)
+{
+	u8 part[4096];
+	FILE *f = fopen(file, "rb");
+	size_t at = 0, n;
+	while (f && (n = fread(part, 1, sizeof part, f)) > 0 && at + n <= openers[k].size && !memcmp(part, openers[k].data + at, n))
+		at += n;
+	const bool same = f && at == openers[k].size && fgetc(f) == EOF;
+	if (f)
+		fclose(f);
+	return same;
+}
+
+// O abridor vai dentro da dash e se instala sozinho. O que já estiver lá fica guardado.
+static bool ensure_opener(void)
+{
+	bool all = true;
+	mkdir("hdd:\\atmosphere\\contents", 0777);
+	for (int k = 0; k < 2; k++) {
+		char file[128], fresh[128], before[128];
+		snprintf(file, sizeof file, "%s\\exefs.nsp", openers[k].folder);
+		snprintf(fresh, sizeof fresh, "%s\\exefs-novo.nsp", openers[k].folder);
+		snprintf(before, sizeof before, "%s\\exefs-antes.nsp", openers[k].folder);
+		if (same_opener(k, file))
+			continue;
+		struct stat st;
+		mkdir(openers[k].folder, 0777);
+		if (stat(file, &st) == 0 && stat(openers[k].mark, &st) != 0)
+			rename(file, before);
+		FILE *f = fopen(fresh, "wb");
+		bool ok = f && fwrite(openers[k].data, 1, openers[k].size, f) == openers[k].size;
+		ok = f && fclose(f) == 0 && ok;
+		remove(file);
+		ok = ok && rename(fresh, file) == 0;
+		f = ok ? fopen(openers[k].mark, "w") : NULL;
+		if (f)
+			fclose(f);
+		xsdk_log_write("casa: abridor %d %s", k, ok ? "instalado" : "nao gravou");
+		all = all && ok;
+	}
+	return all;
+}
+
+void casa_programa(const char *path)
+{
+	struct stat st;
+	if (stat(path, &st) != 0) {
+		porte_avisa("Este programa não está mais no cartão");
+		return;
+	}
+	if (playing) {
+		// os dois juntos não cabem na memória
+		static u64 asked_at;
+		const u64 now = armTicksToNs(armGetSystemTick());
+		if (!asked_at || now - asked_at > 8 * SECOND) {
+			asked_at = now;
+			porte_avisa("Há um jogo em pausa. Aperte A de novo para fechar ele e abrir este programa");
+			return;
+		}
+		asked_at = 0;
+		close_game();
+	}
+	remove(ANSWER);
+	FILE *f = ensure_opener() ? fopen(ASK, "wb") : NULL;
+	if (f)
+		fprintf(f, "%s\n\"%s\"\n", porte_caminho(path), porte_caminho(path));
+	if (!f || fclose(f) != 0) {
+		porte_avisa("Não consegui gravar no cartão. Veja se há espaço");
+		return;
+	}
+	xsdk_log_write("casa: abrir %s", path);
+	const Result r = open_window(AppletId_LibraryAppletShop, NULL, 0);
+	unsigned result = 0;
+	f = fopen(ANSWER, "rb");
+	const bool answered = f && fscanf(f, "%x", &result) == 1;
+	if (f)
+		fclose(f);
+	const bool started = stat(ASK, &st) != 0; // o abridor apaga o pedido assim que lê
+	remove(ASK);
+	xsdk_log_write("casa: programa fechou, janela %x, abridor %s %x", r, answered ? "respondeu" : started ? "nao respondeu" : "nem comecou", result);
+	if (R_FAILED(r) || !started || (answered && R_MODULE(result) == Module_HomebrewLoader))
+		porte_avisa("Este programa não abriu");
 }
 
 // Um programa pediu para abrir outro.
