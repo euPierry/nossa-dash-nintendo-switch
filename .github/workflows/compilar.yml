@@ -1,0 +1,57 @@
+# Compila e testa. Não publica nada: para isso existe o publicar.yml, que só roda à mão.
+name: compilar
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  VERSAO: 0.${{ github.run_number }}
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C switch -j$(nproc) VERSAO=$VERSAO
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compilado-switch
+          path: |
+            switch/nossa-dash.nro
+            switch/menu.nsp
+          if-no-files-found: error
+
+  pacote:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: compilado-switch
+          path: compilado
+      - run: tools/pacote-switch.sh compilado pacote $VERSAO
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nossa-dash-switch
+          path: pacote
+          if-no-files-found: error
+
+  telas:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc python3-pil
+      - run: python3 switch/testes/rodar.py telas
+      - run: python3 switch/testes/ftp.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telas-switch
+          path: telas
