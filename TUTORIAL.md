@@ -41,6 +41,10 @@ Em **Configurações > Rede e FTP** aparecem o endereço do Switch, o usuário e
 No computador, abra um programa de FTP (como o FileZilla), porta **2121**, sem criptografia. Use só na rede de casa.
 O FTP desliga enquanto um jogo está na tela. Para trocar a senha, edite `nossa-dash/ftp.cfg` e abra a dash de novo.
 
+**Problema conhecido:** há um relato de o console congelar durante uma transferência grande. Ainda não repetimos a falha
+(1 GB nos dois sentidos passou). Se acontecer, segure o botão de energia por 12 segundos, ligue de novo e reenvie o arquivo.
+Para arquivos muito grandes, é mais seguro copiar direto no cartão pelo computador.
+
 ## Menu rápido (opcional)
 
 Troca o menu que aparece ao **segurar HOME** por um no estilo da dash, com brilho, volume, desempenho na tela e fechar jogo.
