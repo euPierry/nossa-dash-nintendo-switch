@@ -607,10 +607,18 @@ static void shop_tab_touch(int i, float x, float y, float w, float h)
 	touch(x, y, w, h, T_NOW, i == shop_tab ? 0 : INPUT_GAMEPAD_RIGHT_SHOULDER, SET(shop_tab, i == shop_tab ? i : (i + SHOP_TABS - 1) % SHOP_TABS));
 }
 
+// A seta ao lado do nome: sem ela, quem usa só o dedo não teria como sair da Loja. Devolve onde o nome começa.
+static float shop_leave(float x, float y, uint32_t ink)
+{
+	ui_icon(ICON_BACK, x, y, 22, ink);
+	touch(x - 14, 8, 130, 62, T_NOW, INPUT_GAMEPAD_B);
+	return x + 32;
+}
+
 static void shop_top(void)
 {
 	if (STYLE == STYLE_BLOCKS) {
-		ui_text(120, 35, UI_BOLD, WHITE, 0, "Loja");
+		ui_text(shop_leave(120, 35, WHITE), 35, UI_BOLD, WHITE, 0, "Loja");
 		blocks_corner();
 		float x = 120;
 		for (int i = 0; i < SHOP_TABS; i++) {
@@ -629,7 +637,7 @@ static void shop_top(void)
 			menu_bar("Loja");
 		} else {
 			avatar(32, 23, 44, 22);
-			ui_text(88, 34, UI_BOLD, WHITE, 0, "Loja");
+			ui_text(shop_leave(88, 34, WHITE), 34, UI_BOLD, WHITE, 0, "Loja");
 			const float cw = ui_width(UI_NAME, clock_text());
 			ui_text(1248 - cw, 32, UI_NAME, WHITE, 0, clock_text());
 			ui_icon(ICON_WIFI, 1248 - cw - 38, 33, 24, online(NULL) ? WHITE : 0x60FFFFFF);
@@ -655,15 +663,15 @@ static void shop_top(void)
 		return;
 	}
 	const uint32_t ink = shop_ink();
-	float x = 48;
+	float x = shop_leave(48, 33, ink);
 	if (STYLE == STYLE_CATALOG) {
-		poster(48, 27, UI_POSTER_SMALL, 1, 300, "Loja");
+		poster(x, 27, UI_POSTER_SMALL, 1, 300, "Loja");
 		x += ui_width(UI_POSTER_SMALL, "LOJA");
 	} else if (STYLE == STYLE_SHELF) {
-		wide_title(48, 41, 0.42f, 300, WHITE, false, "Loja");
+		wide_title(x, 41, 0.42f, 300, WHITE, false, "Loja");
 		x += ui_width(UI_WIDE, "LOJA") * 0.42f;
 	} else {
-		x += ui_text(48, 28, UI_HEAD, ink, 0, "Loja");
+		x += ui_text(x, 28, UI_HEAD, ink, 0, "Loja");
 	}
 	x += 34;
 	key_cap(x, 32, "LB", ink);

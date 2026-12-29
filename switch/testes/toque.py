@@ -11,6 +11,7 @@ import rodar
 VIZINHO = {'tahoe': ((142, 500), (300, 200)), 'steamos': ((760, 230), (300, 230)), 'ps5': ((436, 130), (320, 150)), 'xbox-series': ((350, 410), (150, 410)),
            'switch-2': ((500, 310), (210, 310)), 'catalogo': ((480, 480), (200, 480)), 'xbox-360': ((474, 530), (474, 530)), 'paineis': ((730, 300), (400, 300)),
            'estante': ((970, 450), (600, 450))}
+VOLTA = {'xbox-360': 130, 'paineis': 100}  # a seta ao lado do nome da Loja
 MENU_X = {'steamos': 150, 'catalogo': 150, 'xbox-360': 150, 'paineis': 150, 'estante': 150, 'ps5': 1100}
 
 
@@ -65,8 +66,8 @@ def roteiro(estilo):
         r.toca(x, 265, 12)
     r.foto('teclado'); r.toca(60, 690); r.foto('fechou')
     r.arrasta(900, 600, 900, 250, 150); r.toca(900, 400); r.foto('item')
-    r.toca(900, 400); r.foto('pagina'); r.toca({'tahoe': 90}.get(estilo, 70) if estilo != 'xbox-360' else 150, 45); r.foto('voltou')
-    r.aperta('2000'); r.aperta('0020'); r.toca(MENU_X.get(estilo, 640), 585, 60); r.foto('ajustes')
+    r.toca(900, 400); r.foto('pagina'); r.toca(VOLTA.get(estilo, 60), 40); r.foto('voltou')
+    r.toca(VOLTA.get(estilo, 60), 30); r.foto('saiu'); r.aperta('0020'); r.toca(MENU_X.get(estilo, 640), 585, 60); r.foto('ajustes')
     r.toca(190, 300); r.foto('secao'); r.toca(900, 250); r.foto('linha')
     r.linhas.append(f'{r.q} fim')
     return r.linhas

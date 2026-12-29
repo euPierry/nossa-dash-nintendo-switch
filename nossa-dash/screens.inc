@@ -512,7 +512,9 @@ static void menu_bar(const char *app)
 {
 	static const char *const days[] = { "dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb." };
 	static const char *const months[] = { "jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez." };
-	ui_icon(ICON_PAD, 32, 12, 22, WHITE);
+	ui_icon(app ? ICON_BACK : ICON_PAD, 32, 12, 22, WHITE);
+	if (app)
+		touch(14, 0, 140, 46, T_NOW, INPUT_GAMEPAD_B);
 	float x = 65 + soft_text(65, 12, UI_BOLD, WHITE, app ? app : "Nossa Dash");
 	if (!app) {
 		x += 18;
