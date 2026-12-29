@@ -237,6 +237,7 @@ static void draw_tops(float y, uint32_t mood)
 			if (x < -300 || x > 1340)
 				continue;
 			if (pass) {
+				touch(x + 30, y, 190, 175, T_TWICE | T_FOCUS, INPUT_GAMEPAD_A, SET(zone, Z_TOP), SET(top_sel, k));
 				if (lit)
 					card_ring(x + 76, y, 144, 175);
 				else
@@ -258,6 +259,7 @@ static void draw_piles(float y)
 	for (int k = 0; k < pile_count; k++) {
 		const Pile *p = &piles[k];
 		const float x = 48 + k * 300, w = 284, h = 162;
+		touch(x, y, w, h, T_NOW, INPUT_GAMEPAD_A, SET(zone, Z_PILES), SET(pile_sel, k));
 		if (zone == Z_PILES && k == pile_sel)
 			ui_ring(x, y, w, h, 5, 0, 4, WHITE);
 		ui_round(x, y, w, h, 5, 0x1FFFFFFF, 0x1FFFFFFF);
@@ -324,6 +326,10 @@ static void home_catalog(void)
 		ui_round(x, 247, 149, 48, 4, fade(0x3DFFFFFF, seen), fade(0x3DFFFFFF, seen));
 		ui_icon(ICON_INFO, x + 18, 260, 22, fade(WHITE, seen));
 		ui_text(x + 50, 260, UI_BOLD, fade(WHITE, seen), 0, "Detalhes");
+		if (seen > 0.5f) {
+			touch(48, 242, w, 58, T_NOW, INPUT_GAMEPAD_A, SET(zone, Z_PLAY), SET(card, 0));
+			touch(x, 242, 149, 58, T_NOW, INPUT_GAMEPAD_A, SET(zone, Z_PLAY), SET(card, 1));
+		}
 		if (zone == Z_PLAY)
 			ui_ring(card ? x : 48, 247, card ? 149 : w, 48, 4, 3, 3, fade(WHITE, seen));
 	}
@@ -340,10 +346,12 @@ static void home_catalog(void)
 			if (x > 1280)
 				break;
 			clean_tile(shown[i], x, 400 - up, 140, 170, 0, false);
+			touch(x, 400 - up, 140, 170, T_TWICE | T_FOCUS, INPUT_GAMEPAD_A, SET(zone, Z_GAMES), SET(selected, i));
 		}
 		const int main_one = shown[selected];
 		ui_shadow(48, 398 - up, 360, 202, 5, 34, 0xB0000000);
 		card_art(main_one, 48, 384 - up, 360, 202, 5);
+		touch(48, 384 - up, 360, 202, T_TWICE | T_FOCUS, INPUT_GAMEPAD_A, SET(zone, Z_GAMES));
 		ui_ring(48, 384 - up, 360, 202, 5, 0, 4, zone == Z_GAMES ? WHITE : 0x80FFFFFF);
 	}
 	if (top_count) {
@@ -395,8 +403,10 @@ static void library_catalog(void)
 	ui_clip(0, g->top, 1280, g->bottom - g->top);
 	for (int i = 0; i < shown_count; i++) {
 		const float y = g->y + i / g->columns * g->dy - scroll;
-		if (y + g->dy > g->top && y < g->bottom)
+		if (y + g->dy > g->top && y < g->bottom) {
 			clean_tile(shown[i], g->x + i % g->columns * g->dx, y, g->w, g->h, 0, true);
+			touch(g->x + i % g->columns * g->dx, y, g->w, g->h, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(on_lists, false), SET(selected, i));
+		}
 	}
 	ui_rect(0, g->top, 1280, g->bottom - g->top, 0x57080B0F);
 	if (n < 0) {
@@ -409,6 +419,9 @@ static void library_catalog(void)
 		ui_shadow(cx, cy + 20, w, h, 6, 50, 0xD8000000);
 		ui_round(cx, cy, w, h, 6, mood, mood);
 		card_art(n, cx, cy, w, 215, 6);
+		// só o meio do cartão: as beiradas cobrem as capas vizinhas, que continuam tocáveis
+		touch(cx + 60, cy + 40, w - 120, h - 80, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(on_lists, false), SET(selected, selected));
+		touch(cx + w - 72, cy + h - 72, 64, 64, T_NOW, INPUT_GAMEPAD_A);
 		ui_rect(cx, cy + 209, w, 7, mood); // cobre os cantos redondos de baixo da imagem
 		if (!on_lists)
 			ui_ring(cx, cy, w, h, 6, 0, 4, WHITE);
@@ -447,6 +460,7 @@ static void details_catalog(int n, bool from_library)
 	catalog_scene(n, 1040, 60, 460);
 	steam_corner();
 	ui_icon(ICON_BACK, 48, 28, 22, WHITE);
+	touch(36, 10, 180, 56, T_NOW, INPUT_GAMEPAD_B);
 	ui_text(80, 31, UI_TINY, WHITE, 0, !from_library ? "INÍCIO" : tab == PROGRAMS ? "PROGRAMAS" : "BIBLIOTECA");
 	game_head(n, 0);
 	for (int i = 0; i < DETAIL_ITEMS; i++) {
@@ -457,6 +471,7 @@ static void details_catalog(int n, bool from_library)
 		const uint32_t ink = lit ? 0xFF0A0F14 : WHITE;
 		ui_icon(i == DETAIL_STAR && find(favs, fav_count, items[n].path) >= 0 ? ICON_STAR_FULL : detail_icons[i], 66, y + 15, 22, ink);
 		ui_text(102, y + 15, UI_BOLD, ink, 270, detail_name(n, i));
+		touch(48, y, 340, 56, T_NOW, INPUT_GAMEPAD_A, SET(detail_sel, i));
 	}
 	int at = 0;
 	for (int i = 0; i < SHOTS && at < 4 && still >= 8; i++) {

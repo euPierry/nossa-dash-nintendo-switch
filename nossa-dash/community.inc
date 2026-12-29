@@ -261,6 +261,7 @@ static float community_tabs(const Area *a)
 		} else {
 			centered(x + w / 2, a->y + 8, UI_BODY, DIM, 0, name);
 		}
+		touch(x, a->y - 6, w, 48, T_NOW, 0, SET(ctab, i), SET(people_focus, false));
 		x += w + 8;
 	}
 	// estado do chat à direita
@@ -276,6 +277,7 @@ static float community_tabs(const Area *a)
 		const float lw = ui_width(UI_SMALLB, line) + 32, lx = a->x + a->w - lw;
 		ui_round(lx, a->y + 40, lw, 28, 14, YELLOW, YELLOW);
 		centered(lx + lw / 2, a->y + 45, UI_SMALLB, 0xFF201800, 0, line);
+		touch(lx, a->y + 36, lw, 40, T_NOW, INPUT_GAMEPAD_Y);
 	}
 	return a->y + 52;
 }
@@ -285,6 +287,7 @@ static void chat_gate(const Area *a, float y)
 {
 	const float w = 640, x = a->x + (a->w - w) / 2;
 	soft_card(x, y + 30, w, 300);
+	touch(x, y + 30, w, 300, T_NOW, INPUT_GAMEPAD_A);
 	ui_icon(ICON_USER, x + w / 2 - 24, y + 56, 48, ACCENT);
 	const int st = chat_state();
 	const char *title = st == CHAT_CONNECTING ? "Entrando no chat..." : st == CHAT_FAILED ? "O chat não conectou" : "Chat da comunidade";
@@ -313,11 +316,13 @@ static void draw_servers(const Area *a, float y)
 		*sel = n - 1;
 	const float lw = a->w * 0.4f, step = 62, bottom = a->bottom;
 	const int seen = (int)((bottom - y) / step);
-	const int first = *sel >= seen ? *sel - seen + 1 : 0;
+	static int from;
+	const int first = keep_first(&from, *sel, seen);
 	for (int i = first; i < n && i < first + seen; i++) {
 		const float ry = y + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, a->x, ry, lw, step - 6, i == *sel, &ink, &dim);
+		touch(a->x, ry, lw, step, T_DOWN, 0, SET(csel[CT_SERVERS], i));
 		ui_text(a->x + 16, ry + 8, UI_BOLD, ink, lw - 32, list[i].name);
 		ui_text(a->x + 16, ry + 32, UI_SMALL, dim, lw - 32, list[i].kind[0] ? list[i].kind : "Comunidade");
 	}
@@ -357,11 +362,13 @@ static void draw_rooms(const Area *a, float y)
 	keep_room(list, n);
 	const float step = 56;
 	const int seen = (int)((a->bottom - y) / step);
-	const int first = *sel >= seen ? *sel - seen + 1 : 0;
+	static int from;
+	const int first = keep_first(&from, *sel, seen);
 	for (int i = first; i < n && i < first + seen; i++) {
 		const float ry = y + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, a->x, ry, a->w, step - 6, i == *sel, &ink, &dim);
+		touch(a->x, ry, a->w, step, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(csel[CT_ROOMS], i));
 		const bool talk = list[i].name[0] != '#', party = strstr(list[i].name, "-party-") != NULL;
 		ui_icon(i == 0 ? ICON_HOME : talk ? ICON_USER : party ? ICON_STAR : ICON_PAD, a->x + 16, ry + 13, 24, i == *sel ? ink : ACCENT);
 		ui_text(a->x + 56, ry + 14, UI_BOLD, ink, a->w - 300, list[i].label);
@@ -392,6 +399,7 @@ static void draw_chat(const Area *a, float y)
 	ui_text(a->x, y, UI_HEAD, TEXT, mw, label);
 	y += 40;
 	soft_card(a->x, y, mw, bottom - y);
+	touch(a->x, y, mw, bottom - y, T_FOCUS, 0, SET(people_focus, false));
 	// mensagens de baixo para cima
 	static ChatLine got[120];
 	const int n = chat_lines(croom, got, 120);
@@ -427,6 +435,7 @@ static void draw_chat(const Area *a, float y)
 	// campo para escrever
 	ui_round(a->x, bottom + 10, mw, 42, 21, fade(TEXT, 0.10f), fade(TEXT, 0.10f));
 	ui_icon(ICON_KEYBOARD, a->x + 16, bottom + 19, 24, DIM);
+	touch(a->x, bottom + 4, mw, 52, T_NOW, INPUT_GAMEPAD_A, SET(people_focus, false));
 	ui_text(a->x + 52, bottom + 21, UI_BODY, DIM, mw - 70, "Aperte A para escrever");
 
 	// pessoas na sala
@@ -441,11 +450,13 @@ static void draw_chat(const Area *a, float y)
 		people_sel = pn ? pn - 1 : 0;
 	const float step = 40;
 	const int seen = (int)((a->bottom - y - 16) / step);
-	const int first = people_sel >= seen ? people_sel - seen + 1 : 0;
+	static int from;
+	const int first = keep_first(&from, people_sel, seen);
 	for (int i = first; i < pn && i < first + seen; i++) {
 		const float ry = y + 8 + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, sx + 6, ry, side - 12, step - 4, people_focus && i == people_sel, &ink, &dim);
+		touch(sx + 6, ry, side - 12, step, T_DOWN, INPUT_GAMEPAD_A, SET(people_focus, true), SET(people_sel, i));
 		const bool friend = chat_is_friend(people[i]);
 		ui_icon(friend ? ICON_STAR_FULL : ICON_USER, sx + 18, ry + 8, 20, people_focus && i == people_sel ? ink : friend ? YELLOW : DIM);
 		ui_text(sx + 48, ry + 9, UI_BODY, ink, side - 64, people[i]);
@@ -468,11 +479,13 @@ static void draw_friends(const Area *a, float y)
 	}
 	const float step = 56;
 	const int seen = (int)((a->bottom - y) / step);
-	const int first = *sel >= seen ? *sel - seen + 1 : 0;
+	static int from;
+	const int first = keep_first(&from, *sel, seen);
 	for (int i = first; i < n && i < first + seen; i++) {
 		const float ry = y + (i - first) * step;
 		uint32_t ink, dim;
 		lit_row(a, a->x, ry, a->w, step - 6, i == *sel, &ink, &dim);
+		touch(a->x, ry, a->w, step, T_DOWN, INPUT_GAMEPAD_A, SET(csel[CT_FRIENDS], i));
 		ui_circle(a->x + 28, ry + 25, 14, list[i].online ? GREEN : fade(TEXT, 0.25f));
 		ui_text(a->x + 52, ry + 14, UI_BOLD, ink, a->w - 300, list[i].nick);
 		right_text(a->x + a->w - 16, ry + 16, UI_SMALL, dim, !chat_ready() ? "Chat desligado" : list[i].online ? "Online" : "Offline");

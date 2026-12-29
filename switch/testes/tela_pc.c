@@ -1,5 +1,5 @@
 // A placa de vídeo, o controle e os jogos feitos no PC, para ver as telas sem console. Faz a mesma conta de tela.frag, ponto a ponto.
-// O roteiro ($PORTE_ROTEIRO) tem uma ação por linha: "<quadro> <botão em hexa>", "<quadro> foto <arquivo.ppm>", "<quadro> casa" (o botão HOME) ou "<quadro> fim".
+// O roteiro ($PORTE_ROTEIRO) tem uma ação por linha: "<quadro> <botão em hexa>", "<quadro> foto <arquivo.ppm>", "<quadro> casa" (o botão HOME), "<quadro> toque x y" (o dedo na tela só nesse quadro) ou "<quadro> fim".
 #include "caminho.h"
 #include "porte.h"
 
@@ -30,7 +30,7 @@ static uint32_t frame;
 static struct {
 	uint32_t frame;
 	char what[80];
-} steps[256];
+} steps[2048];
 static int step_count;
 
 void xsdk_log_write(const char *format, ...)
@@ -239,7 +239,7 @@ NTSTATUS xsdk_present_open(int mode, uint32_t buffers, uint32_t interval, uint32
 	*w = W;
 	*h = H;
 	FILE *f = fopen(getenv("PORTE_ROTEIRO"), "r");
-	while (f && step_count < 256 && fscanf(f, "%u %79[^\n]", &steps[step_count].frame, steps[step_count].what) == 2)
+	while (f && step_count < 2048 && fscanf(f, "%u %79[^\n]", &steps[step_count].frame, steps[step_count].what) == 2)
 		step_count++;
 	if (f)
 		fclose(f);
@@ -282,7 +282,7 @@ uint32_t XamInputGetState(uint32_t user, uint32_t flags, INPUT_STATE *state)
 	(void)flags;
 	memset(state, 0, sizeof *state);
 	for (int i = 0; i < step_count; i++)
-		if (steps[i].frame == frame && strncmp(steps[i].what, "foto", 4) && strcmp(steps[i].what, "fim") && strcmp(steps[i].what, "casa"))
+		if (steps[i].frame == frame && strncmp(steps[i].what, "foto", 4) && strncmp(steps[i].what, "toque", 5) && strcmp(steps[i].what, "fim") && strcmp(steps[i].what, "casa"))
 			state->gamepad.buttons |= (uint16_t)strtoul(steps[i].what, NULL, 16);
 	return user ? ERROR_NOT_FOUND : ERROR_SUCCESS;
 }
@@ -306,3 +306,11 @@ void porte_jogos(PorteAchou achou)
 }
 
 void porte_controles(void) {}
+
+bool porte_toque(float *x, float *y)
+{
+	for (int i = 0; i < step_count; i++)
+		if (steps[i].frame == frame && sscanf(steps[i].what, "toque %f %f", x, y) == 2)
+			return true;
+	return false;
+}

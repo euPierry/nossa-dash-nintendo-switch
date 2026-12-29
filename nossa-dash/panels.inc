@@ -82,14 +82,17 @@ static void panels_top(void)
 	ui_text(88, 34, UI_BOLD, WHITE, x - 48 - 88, player_name());
 	ui_round(x, 20, w, 50, 25, 0x1FFFFFFF, 0x1FFFFFFF);
 	// os botões que trocam de lugar, dos dois lados
-	for (int side = 0; side < 2; side++)
+	for (int side = 0; side < 2; side++) {
 		centered(side ? x + w + 22 : x - 22, 36, UI_SMALLB, 0x90FFFFFF, 0, side ? "RB" : "LB");
+		touch_key(side ? x + w + 12 : x - 32, 45, 20, side ? "RB" : "LB");
+	}
 	x += 4;
 	for (int i = 0; i < AREAS; i++) {
 		const float tw = ui_width(UI_BOLD, areas[i].name) + 32;
 		if (i == on)
 			ui_round(x, 24, tw, 42, 21, WHITE, WHITE);
 		ui_text(x + 16, 34, UI_BOLD, i == on ? PANEL_INK : WHITE, 0, areas[i].name);
+		touch(x, 16, tw, 58, T_NOW, 0, SET(want_area, i));
 		x += tw;
 	}
 	const float cw = ui_width(UI_NAME, clock_text());
@@ -108,6 +111,7 @@ static void panels_hints(const Hint *list, int n)
 		x -= w + 9;
 		ui_round(x, 666, w, 30, 15, 0x29FFFFFF, 0x29FFFFFF);
 		centered(x + w / 2, 672, UI_SMALLB, WHITE, 0, list[i].button);
+		touch_key(x, 681, w + 9 + ui_width(UI_BODY, list[i].text), list[i].button);
 		x -= 22;
 	}
 }
@@ -244,6 +248,7 @@ static void doors_panels(void)
 	for (int k = 0; k < seen; k++) {
 		const Door *d = &doors[first + k];
 		plain_panel(&f[k], first + k + home_page - 1, d->icon, d->name, d->sub);
+		touch(f[k].x, PANEL_Y, f[k].w, PANEL_H, T_TWICE, INPUT_GAMEPAD_A, SET(door_sel[home_page], first + k));
 	}
 	panels_hints((const Hint[]){ { "A", "Abrir" }, { "B", "Voltar" }, { "START", "Menu" } }, 3);
 }
@@ -276,6 +281,7 @@ static void home_panels(void)
 		const int lines = ui_width(UI_BIG, items[i].name) * 0.94f > OPEN_W - 64 ? 2 : 1;
 		const float mid = 556 - lines * 31 - 20, line_y = mid - lines * 31 - 32;
 		panel_art(i, x, PANEL_Y, w, PANEL_H, 28, line_y);
+		touch(x, PANEL_Y, w, PANEL_H, T_TWICE, INPUT_GAMEPAD_A, SET(selected, first + k));
 		if (open < 1) {
 			ui_round(x, PANEL_Y, w, PANEL_H, 28, fade(0x1F08090B, 1 - open), fade(0xA008090B, 1 - open));
 			if (open < 0.5f) {
@@ -299,14 +305,19 @@ static void home_panels(void)
 		for (int b = 0; b < 2; b++) {
 			const float cx = x + 32 + pw + 42 + b * 72;
 			ui_circle(cx, 586, 60, fade(0xB814161A, in));
+			if (first + k == selected)
+				touch(cx - 35, 551, 70, 70, T_NOW, b ? INPUT_GAMEPAD_Y : INPUT_GAMEPAD_X);
 			ui_icon(b ? ICON_DOTS : star ? ICON_STAR_FULL : ICON_STAR, cx - 13, 573, 26, fade(WHITE, in));
 		}
 		ui_noclip();
 	}
 	float x = PANEL_X;
 	for (int k = 0; k < PANEL_LISTS; k++)
-		if (panel_list_shown(k))
+		if (panel_list_shown(k)) {
+			const float from = x;
 			x = panels_word(x, k || recent_count ? panel_lists[k].name : "Jogos", k == panel_list);
+			touch(from - 11, 654, x - from, 54, T_NOW, 0, SET(panel_list, k));
+		}
 	panels_hints((const Hint[]){ { "A", items[n].game ? "Jogar" : "Abrir" }, { "Y", "Detalhes" }, { "X", "Favorito" }, { "START", "Menu" } }, 4);
 }
 
@@ -329,6 +340,7 @@ static void programs_panels(void)
 		char line[96];
 		snprintf(line, sizeof line, "%s, %s", played(i), where_from(i));
 		plain_panel(&f[k], art ? -1 : (first + k) % 5, item_icon(i), items[i].name, line);
+		touch(f[k].x, PANEL_Y, f[k].w, PANEL_H, T_TWICE, INPUT_GAMEPAD_A, SET(selected, first + k));
 	}
 }
 
@@ -361,6 +373,7 @@ static void covers_panels(void)
 		const bool lit = i == selected;
 		const float w = i / COLUMNS != row ? normal : lit ? wide_one : thin, y = TOP + i / COLUMNS * STEP - scroll;
 		if (y + H > TOP - 8 && y < 660) {
+			touch(x, y, w, H, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(on_lists, false), SET(selected, i));
 			if (lit) {
 				const int n = shown[i];
 				if (has_art(n))
@@ -430,6 +443,7 @@ static void details_panels(int n)
 	ui_round(PANEL_X, PANEL_Y + PANEL_H - 360, W, 360, 28, 0x0008090B, 0xE608090B);
 	short_lines(68, two ? 444 : 476, UI_BIG, two ? 1.1f : 1.3f, WHITE, W - 72, two ? 72 : 84, 2, items[n].name);
 	const float w = play_pill(68, 552, items[n].game ? "Jogar" : "Abrir", 1);
+	touch(68, 548, w, 68, T_NOW, INPUT_GAMEPAD_A, SET(detail_sel, DETAIL_PLAY));
 	if (detail_sel == DETAIL_PLAY)
 		ui_ring(68, 552, w, 60, 30, 4, 3, WHITE);
 	float x = 68 + w + 26;
@@ -460,6 +474,7 @@ static void details_panels(int n)
 		if (lit)
 			ui_round(SIDE + 10, y, 432, 52, 16, WHITE, WHITE);
 		ui_icon(!i && star ? ICON_STAR_FULL : detail_icons[DETAIL_STAR + i], SIDE + 30, y + 14, 24, lit ? PANEL_INK : WHITE);
+		touch(SIDE + 10, y, 432, 52, T_NOW, INPUT_GAMEPAD_A, SET(detail_sel, DETAIL_STAR + i));
 		ui_text(SIDE + 68, y + 15, UI_BOLD, lit ? PANEL_INK : WHITE, 350, detail_name(n, DETAIL_STAR + i));
 	}
 	panels_hints((const Hint[]){ { "A", "Escolher" }, { "X", "Favorito" }, { "B", "Voltar" } }, 3);

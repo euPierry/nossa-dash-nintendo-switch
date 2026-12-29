@@ -568,6 +568,7 @@ static void shop_hints(const Hint *list, int n, const char *left, bool page)
 
 static void shop_floor(uint32_t mood)
 {
+	touch(0, 0, 1280, 720, T_FOCUS, 0, SET(on_mine, false));
 	switch (STYLE) {
 	case STYLE_TAHOE:
 		wallpaper();
@@ -597,6 +598,13 @@ static void key_cap(float x, float y, const char *name, uint32_t ink)
 {
 	ui_round(x, y, 34, 22, 11, fade(ink, 0.16f), fade(ink, 0.16f));
 	centered(x + 17, y + 3, UI_SMALLB, ink, 0, name);
+	touch_key(x, y + 11, 34, name);
+}
+
+// Volta uma aba e aperta RB, que já faz o resto da troca.
+static void shop_tab_touch(int i, float x, float y, float w, float h)
+{
+	touch(x, y, w, h, T_NOW, i == shop_tab ? 0 : INPUT_GAMEPAD_RIGHT_SHOULDER, SET(shop_tab, i == shop_tab ? i : (i + SHOP_TABS - 1) % SHOP_TABS));
 }
 
 static void shop_top(void)
@@ -609,7 +617,9 @@ static void shop_top(void)
 			char name[16];
 			snprintf(name, sizeof name, "%s", shop_tabs[i]);
 			name[0] = (char)(name[0] + 32);
-			x += ui_text(x, 80, i == shop_tab ? UI_TITLE : UI_LIGHT, i == shop_tab ? WHITE : 0xFFB4BABD, 0, name) + 32;
+			const float w = ui_text(x, 80, i == shop_tab ? UI_TITLE : UI_LIGHT, i == shop_tab ? WHITE : 0xFFB4BABD, 0, name);
+			shop_tab_touch(i, x - 14, 72, w + 28, 60);
+			x += w + 32;
 		}
 		return;
 	}
@@ -629,14 +639,17 @@ static void shop_top(void)
 			w += ui_width(UI_BOLD, shop_tabs[i]) + 40;
 		float x = 640 - w / 2;
 		ui_round(x, y, w, h, h / 2, 0x29FFFFFF, 0x29FFFFFF);
-		for (int side = 0; side < 2; side++)
+		for (int side = 0; side < 2; side++) {
 			centered(side ? x + w + 26 : x - 26, y + h / 2 - 9, UI_SMALLB, 0xB0FFFFFF, 0, side ? "RB" : "LB");
+			touch_key(side ? x + w + 16 : x - 36, y + h / 2, 20, side ? "RB" : "LB");
+		}
 		x += 4;
 		for (int i = 0; i < SHOP_TABS; i++) {
 			const float tw = ui_width(UI_BOLD, shop_tabs[i]) + 40;
 			if (i == shop_tab)
 				ui_round(x, y + 4, tw, h - 8, h / 2 - 4, WHITE, WHITE);
 			ui_text(x + 20, y + h / 2 - 11, UI_BOLD, i == shop_tab ? PANEL_INK : WHITE, 0, shop_tabs[i]);
+			shop_tab_touch(i, x, y - 4, tw, h + 8);
 			x += tw;
 		}
 		return;
@@ -662,6 +675,7 @@ static void shop_top(void)
 			small ? upper(big, sizeof big, shop_tabs[i]) : shop_tabs[i]);
 		if (on)
 			ui_rect(x, 60, w, 3, STYLE == STYLE_SHELF ? WHITE : ACCENT);
+		shop_tab_touch(i, x - 14, 12, w + 28, 60);
 		x += w + 28;
 	}
 	key_cap(x - 4, 32, "RB", ink);
@@ -709,6 +723,7 @@ static void shop_side(float bottom)
 			if (on_mine)
 				ui_border(x, y, w, step, l->r_small + 5, 3, STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? ACCENT : WHITE);
 		}
+		touch(x, y, w, step, T_TWICE | T_DOWN, INPUT_GAMEPAD_Y, SET(on_mine, true), SET(shop_sel, i));
 		shop_tile(i, x + 8, y + 8, 48, 58, l->r_small);
 		ui_text(x + 68, y + (busy ? 10 : 16), UI_BOLD, ink, w - 74, shop_name(i));
 		ui_text(x + 68, y + (busy ? 33 : 39), UI_SMALL, soft, w - 74,
@@ -755,8 +770,9 @@ static void shop_hero(int i, uint32_t mood)
 	y += 14;
 	shop_note(i, tx, y);
 	y += 40;
-	const float used = shop_main_button(i, tx, y, false);
-	shop_button(tx + used + 12, y, ICON_INFO, "Detalhes", false, false, 0);
+	const float used = shop_main_button(i, tx, y, false), more = shop_button(tx + used + 12, y, ICON_INFO, "Detalhes", false, false, 0);
+	touch(tx - 4, y - 6, used + 8, b + 12, T_NOW, INPUT_GAMEPAD_A);
+	touch(tx + used + 6, y - 6, more + 12, b + 12, T_NOW, INPUT_GAMEPAD_Y);
 }
 
 // A capa na fila ou na grade. ring: a borda de quem está escolhido, 0 nos outros.
@@ -828,6 +844,7 @@ static void shop_row(int n, const int *row)
 			continue;
 		const int i = row[k];
 		shop_card(i, x, y, l->wide, l->tall, k != at ? 0 : on_mine ? 2 : 4);
+		touch(x, y, l->wide, l->tall, T_TWICE | T_ACROSS, INPUT_GAMEPAD_Y, SET(on_mine, false), SET(shop_sel, i));
 	}
 	ui_noclip();
 }
@@ -897,6 +914,7 @@ static void grid_side(float bottom)
 	ui_round(x, l->y + 10, w, 46, r, back, back);
 	ui_icon(ICON_KEYBOARD, x + 12, l->y + 23, 20, ink);
 	ui_text(x + 42, l->y + 22, shop_query[0] ? UI_BOLD : UI_BODY, shop_query[0] ? ink : soft, w - 50, shop_query[0] ? shop_query : "Buscar");
+	touch(x, l->y + 6, w, 54, T_NOW, INPUT_GAMEPAD_START);
 	if (on_groups && group_at == 0)
 		ui_border(x, l->y + 10, w, 46, r, 3, edge);
 	ui_clip(l->x, top, l->side, room + 2);
@@ -908,6 +926,7 @@ static void grid_side(float bottom)
 		const bool on = k == 1 ? !group_name[0] : !strcmp(name, group_name);
 		char count[12];
 		snprintf(count, sizeof count, "%d", k == 1 ? total : groups[k - 2].count);
+		touch(x, y, w, step, T_DOWN, 0, SET(on_groups, true), SET(group_at, k));
 		if (on)
 			ui_round(x, y, w, step - 2, r, back, back);
 		if (on_groups && k == group_at)
@@ -973,8 +992,10 @@ static void draw_shop_grid(int i, uint32_t mood)
 	}
 	for (int k = 0; k < n; k++) {
 		const float x = x0 + k % columns * (cw + gap), y = top + k / columns * step - scroll;
-		if (y < bottom + 8 && y + ch > top - 8)
+		if (y < bottom + 8 && y + ch > top - 8) {
 			shop_card(all[k], x, y, cw, ch, k != at ? 0 : on_groups ? 2 : 4);
+			touch(x, y, cw, ch, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(on_groups, false), SET(shop_sel, all[k]));
+		}
 	}
 	ui_noclip();
 
@@ -1004,6 +1025,7 @@ static void shop_page(int i, uint32_t mood, float part)
 	ui_gradient(0, 252, 1280, 309, mood & 0xFFFFFF, mood);
 	const float x = shop_look()->x;
 	ui_icon(ICON_BACK, x, 35, 22, WHITE);
+	touch(x - 14, 14, 160, 64, T_NOW, INPUT_GAMEPAD_B);
 	if (STYLE == STYLE_CATALOG || STYLE == STYLE_STEAM)
 		ui_text(x + 32, 38, UI_TINY, WHITE, 0, "LOJA");
 	else
@@ -1084,8 +1106,10 @@ static void draw_shop_details(int i, uint32_t mood)
 	float x = l->x;
 	for (int k = 0; k < n; k++) {
 		const bool lit = k == shop_pressed && n > 1;
+		const float from = x;
 		x += 14 + (buttons[k] == PB_MAIN ? shop_main_button(i, x, y, lit)
 			: shop_button(x, y, buttons[k] == PB_UPDATE ? ICON_REFRESH : buttons[k] == PB_TRY ? ICON_EYE : ICON_CLOSE, pressed_names[buttons[k]], false, lit, 0));
+		touch(from - 7, y - 6, x - from, shop_button_high() + 12, T_NOW, INPUT_GAMEPAD_A, SET(shop_pressed, k));
 	}
 	if (theme_of(i)) {
 		const ThemeItem *t = theme_of(i);
@@ -1139,8 +1163,11 @@ static void draw_shop_remove(int i)
 	ui_text(x + 32, y + 74, UI_BODY, 0xFFE3E5E7, w - 64, !t ? "Sai do cartão só o que a loja instalou."
 		: theme_in_use(t) ? "É o tema de agora: a dash volta para o SteamOS." : "Ele sai da lista de temas.");
 	ui_text(x + 32, y + 100, UI_BODY, 0xFFE3E5E7, w - 64, t ? "Dá para instalar de novo quando quiser." : "Os arquivos que você copiou continuam lá.");
-	const float b = y + h - 28 - shop_button_high(), used = shop_key_button(x + 32, b, "A", "Remover", true);
-	shop_key_button(x + 44 + used, b, "B", "Cancelar", false);
+	const float tall = shop_button_high(), b = y + h - 28 - tall, used = shop_key_button(x + 32, b, "A", "Remover", true);
+	const float wide = shop_key_button(x + 44 + used, b, "B", "Cancelar", false);
+	touch_over(x, y, w, h, INPUT_GAMEPAD_B);
+	touch(x + 26, b - 6, used + 12, tall + 12, T_STILL, INPUT_GAMEPAD_A);
+	touch(x + 38 + used, b - 6, wide + 12, tall + 12, T_STILL, INPUT_GAMEPAD_B);
 }
 
 static void draw_shop(void)

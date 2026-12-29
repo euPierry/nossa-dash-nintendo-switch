@@ -25,7 +25,6 @@ static Row rows[MAX_ROWS];
 static int row_count;
 static int section, row_sel;
 static bool in_rows;    // o foco está nas opções, não na lista de seções
-static int confirm = -1; // ação esperando o segundo A
 static bool autoboot;
 static const char *message = "";
 
@@ -433,8 +432,10 @@ static void draw_settings(void)
 
 	if (STYLE == STYLE_TAHOE) {
 		const float y = window("Configurações", GO_SETTINGS);
-		for (int i = 0; i < SECTIONS; i++)
+		for (int i = 0; i < SECTIONS; i++) {
+			touch(80, y + i * 42, 224, 42, T_FOCUS, 0, SET(in_rows, false), SET(section, i));
 			side_row(y + i * 42, section_icons[i], i == SEC_PADS ? "Controles" : section_names[i], NULL, i == section, !in_rows);
+		}
 		ui_text(342, 86, UI_HEAD, INK, 0, section_names[section]);
 	} else if (STEAMY) {
 		ui_rect(0, 0, 1280, 720, BG);
@@ -448,6 +449,7 @@ static void draw_settings(void)
 			const uint32_t colour = hot ? BG : on ? WHITE : DIM;
 			ui_icon(section_icons[i], 48, y + 16, 24, colour);
 			ui_text(88, y + 17, UI_BODY, colour, 244, section_names[i]);
+			touch(0, y, 336, 56, T_FOCUS, 0, SET(in_rows, false), SET(section, i));
 		}
 		ui_text(384, 30, UI_HEAD, WHITE, 0, section_names[section]);
 	} else if (STYLE == STYLE_PS5) {
@@ -462,6 +464,7 @@ static void draw_settings(void)
 			if (on && !in_rows)
 				ui_ring(48, y, 368, 66, 14, 0, 3, WHITE);
 			ui_icon(section_icons[i], 68, y + 19, 28, on ? WHITE : DIM);
+			touch(48, y, 368, 66, T_FOCUS, 0, SET(in_rows, false), SET(section, i));
 			ui_text(114, y + 22, on ? UI_BOLD : UI_BODY, on ? WHITE : DIM, 290, section_names[i]);
 		}
 		ui_rect(456, 124, 1, 536, LINE);
@@ -475,6 +478,7 @@ static void draw_settings(void)
 			if (on)
 				ui_round(40, y, 316, 58, 8, in_rows ? 0xFF333333 : ACCENT, in_rows ? 0xFF333333 : ACCENT);
 			ui_icon(section_icons[i], 56, y + 16, 25, on ? WHITE : 0xC0FFFFFF);
+			touch(40, y, 316, 58, T_FOCUS, 0, SET(in_rows, false), SET(section, i));
 			ui_text(97, y + 18, on ? UI_BOLD : UI_BODY, on ? WHITE : 0xC0FFFFFF, 250, section_names[i]);
 		}
 		ui_text(428, 40, UI_HEAD, WHITE, 0, section_names[section]);
@@ -493,6 +497,7 @@ static void draw_settings(void)
 				ui_round(74, y + 14, 4, 36, 2, ACCENT, ACCENT);
 			if (on && !in_rows)
 				ui_ring(60, y + 4, 328, 56, 10, 0, 4, ACCENT);
+			touch(60, y, 328, 64, T_FOCUS, 0, SET(in_rows, false), SET(section, i));
 			ui_text(92, y + 21, on ? UI_BOLD : UI_BODY, on ? ACCENT : TEXT, 290, section_names[i]);
 		}
 	}
@@ -534,6 +539,7 @@ static void draw_settings(void)
 		if (y + rows[i].h < p->y - margin || y > p->bottom)
 			continue;
 		draw_row(&rows[i], y, in_rows && i == row_sel, i == 0, i + 1 == row_count);
+		touch(rows[i].x, y, rows[i].w, rows[i].h, rows[i].kind == ROW_SLIDER ? T_SLIDE : T_DOWN, INPUT_GAMEPAD_A, SET(in_rows, true), SET(row_sel, i));
 	}
 	ui_noclip();
 	const float y = p->y + total + (STEAMY ? 16 : 12);
@@ -582,6 +588,7 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 		ui_round(x, y, w, h, r, fade(PANEL, a), fade(PANEL, a));
 	}
 	ui_text(x + 30, y + (side ? 40 : 28), UI_HEAD, fade(TEXT, a), w - 60, title);
+	touch_over(x, y, w, h, INPUT_GAMEPAD_B);
 	for (int i = 0; i < n; i++) {
 		const float ry = y + (side ? 104 : 84) + i * step;
 		const bool lit = i == menu_sel;
@@ -603,6 +610,7 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 		} else if (STYLE == STYLE_TAHOE) {
 			ink = 0xFF0A6CF0;
 		}
+		touch(x + 14, ry, w - 28, step, T_NOW, INPUT_GAMEPAD_A, SET(menu_sel, i));
 		ui_icon(icons[i], x + 34, ry + tall / 2 - 13, 26, fade(ink, a));
 		ui_text(x + 76, ry + tall / 2 - 11, lit ? UI_BOLD : UI_BODY, fade(colour, a), w - 100, names[i]);
 	}
@@ -620,6 +628,13 @@ static void draw_panel(const char *title, const char *const *names, const UiIcon
 typedef struct {
 	float x, y, w, bottom;
 } Area;
+
+// A primeira linha à vista numa lista de altura fixa: só corre quando o escolhido sairia da tela.
+static int keep_first(int *first, int sel, int seen)
+{
+	*first = sel < *first ? sel : sel >= *first + seen ? sel - seen + 1 : *first;
+	return *first;
+}
 
 static Area page(const char *title, const char *sub, int open)
 {
@@ -657,10 +672,12 @@ static void draw_files(void)
 		cwd[0] ? cwd : pick ? "Uma imagem JPG ou PNG do cartão SD" : "Escolha o cartão SD", GO_FILES);
 	const float step = 38;
 	const int seen = (int)((a.bottom - a.y) / step);
-	const int first = file_sel >= seen ? file_sel - seen + 1 : 0;
+	static int from;
+	const int first = keep_first(&from, file_sel, seen);
 	for (int i = first; i < file_count && i < first + seen; i++) {
 		const float y = a.y + (i - first) * step;
 		const bool lit = i == file_sel;
+		touch(a.x, y, a.w, step, T_DOWN | (files[i].folder ? T_NOW : T_TWICE), INPUT_GAMEPAD_A, SET(file_sel, i));
 		uint32_t colour = TEXT, dim = DIM;
 		if (lit) {
 			const uint32_t back = STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
@@ -798,6 +815,7 @@ static void draw_setup(int step, bool covers, bool boot)
 			const float step = 1216.0f / THEMES < 158 ? 1216.0f / THEMES : 158, w = step - 12, h = w * 0.5625f;
 			const float x = 640 + (i - (THEMES - 1) / 2.0f) * step - w / 2, y = 407 - h / 2;
 			theme_thumb(&r, x, y, w, h, 12);
+			touch(x, y, w, h + 40, T_NOW, 0, SET(want_style, i));
 			if (i == theme)
 				ui_ring(x, y, w, h, 12, 3, 4, STYLE == STYLE_PS5 || STYLE == STYLE_XBOX ? WHITE : ACCENT);
 			centered(x + w / 2, y + h + 16, i == theme ? UI_BOLD : UI_BODY, i == theme ? ink : dim, 0, themes[i].name);
@@ -809,6 +827,7 @@ static void draw_setup(int step, bool covers, bool boot)
 			const float x = 430 + i * 216, y = 390;
 			const uint32_t back = lit ? ACCENT : fade(ink, 0.12f);
 			ui_round(x, y, 204, 62, 31, back, back);
+			touch(x, y, 204, 62, T_NOW, lit ? 0 : INPUT_GAMEPAD_DPAD_RIGHT);
 			centered(x + 102, y + 20, UI_BOLD, lit ? WHITE : ink, 0, i ? "Não" : "Sim");
 		}
 	} else if (step == SETUP_SIZE) {
@@ -816,6 +835,7 @@ static void draw_setup(int step, bool covers, bool boot)
 		char line[16];
 		snprintf(line, sizeof line, "%d%%", screen_size);
 		centered(640, 372, UI_HUGE, ink, 0, line);
+		touch(140, 330, 1000, 160, T_SLIDE, 0);
 	}
 	for (int i = 0; i < SETUP_STEPS; i++)
 		ui_round(640 + (i - SETUP_STEPS / 2.0f) * 22 + 6, 512, i == step ? 16 : 10, 10, 5, i == step ? ACCENT : fade(ink, 0.25f),
@@ -824,6 +844,7 @@ static void draw_setup(int step, bool covers, bool boot)
 	const float w = ui_width(UI_BOLD, go) + 86;
 	ui_round(640 - w / 2, 548, w, 54, 27, STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? ACCENT : WHITE,
 		STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? ACCENT : WHITE);
+	touch(640 - w / 2, 540, w, 70, T_NOW, INPUT_GAMEPAD_A);
 	const bool light = STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE;
 	ui_circle(640 - w / 2 + 31, 575, 28, light ? WHITE : 0xFF101010);
 	centered(640 - w / 2 + 31, 566, UI_SMALLB, light ? ACCENT : WHITE, 0, "A");

@@ -136,13 +136,17 @@ static void draw_trial_bar(void)
 	ui_icon(ICON_EYE, 48, 675, 26, 0xFF101114);
 	ui_text(88, 677, UI_BOLD, 0xFF101114, 560, line);
 	const char *const keys_[] = { "B", "A" }, *const texts[] = { "Voltar à loja", trial.look ? "Baixar e usar" : "Instalar e usar" };
+	// a tela de trás só passeia: ali um toque não pode virar o A daqui
+	touch_over(0, 0, 1280, 656, 0);
 	float x = 1232;
 	for (int i = 0; i < 2; i++) {
+		const float end = x;
 		x -= ui_width(UI_BOLD, texts[i]);
 		ui_text(x, 677, UI_BOLD, 0xFF101114, 0, texts[i]);
 		x -= 38;
 		ui_circle(x + 14, 688, 28, 0xFF101114);
 		centered(x + 14, 679, UI_SMALLB, WHITE, 0, keys_[i]);
+		touch(x - 14, 656, end - x + 28, 64, T_STILL, i ? INPUT_GAMEPAD_A : INPUT_GAMEPAD_B);
 		x -= 28;
 	}
 }

@@ -1,0 +1,260 @@
+// A tela de toque. Cada tela diz, enquanto desenha, onde estão as partes que respondem ao dedo e o que muda quando tocam nelas;
+// o toque muda a escolha e, se for o caso, aperta o botão que já fazia aquilo no controle. Incluído por main.c.
+
+// um valor para gravar numa variável da dash: a escolha da tela
+typedef struct {
+	void *at;
+	int to;
+	uint8_t size;
+} TouchSet;
+
+#define SET(v, value) (TouchSet){ &(v), (int)(value), sizeof(v) }
+
+enum {
+	T_NOW = 0,
+	T_TWICE = 1,  // o primeiro toque só escolhe; o segundo abre. Segurar o dedo abre os detalhes
+	T_DOWN = 2,   // lista ou grade que corre de cima para baixo
+	T_ACROSS = 4, // a que corre para os lados
+	T_SLIDE = 8,  // barra: a metade tocada diminui ou aumenta, e arrastar também
+	T_STILL = 16, // não arrasta: um toque torto continua valendo, como nas teclas
+	T_FOCUS = 32, // fileira parada no escolhido: arrastar por cima dela leva o foco para lá
+};
+
+enum { MAX_ZONES = 400, MAX_SETS = 4, TOUCH_ARROWS = 15 };
+
+typedef struct {
+	float x0, y0, x1, y1, w, h; // a parte que aparece, e o tamanho inteiro
+	uint16_t press, flags;
+	int count;
+	TouchSet set[MAX_SETS];
+} TouchZone;
+
+static TouchZone zones[MAX_ZONES];
+static int zone_count;
+static bool touch_pages; // nesta tela, arrastar para o lado troca de aba
+
+// pedidos que main.c atende logo depois do toque
+static int want_area = -1, want_go = -1, want_style = -1;
+
+static void touch_add(float x, float y, float w, float h, int flags, uint16_t press, const TouchSet *set)
+{
+	float seen[4];
+	ui_seen(seen);
+	TouchZone z = { .x0 = x < seen[0] ? seen[0] : x, .y0 = y < seen[1] ? seen[1] : y, .x1 = x + w > seen[2] ? seen[2] : x + w,
+		.y1 = y + h > seen[3] ? seen[3] : y + h, .w = w, .h = h, .press = press, .flags = (uint16_t)flags };
+	if (z.x1 - z.x0 < 8 || z.y1 - z.y0 < 8 || zone_count >= MAX_ZONES)
+		return;
+	while (z.count < MAX_SETS && set[z.count].at) {
+		z.set[z.count] = set[z.count];
+		z.count++;
+	}
+	zones[zone_count++] = z;
+}
+
+#define touch(x, y, w, h, flags, press, ...) touch_add(x, y, w, h, flags, press, (const TouchSet[]){ __VA_ARGS__ __VA_OPT__(,) { 0 } })
+
+static void touch_reset(void)
+{
+	zone_count = 0;
+	touch_pages = false;
+}
+
+// Um painel por cima da tela: nada do que está atrás responde. Tocar fora aperta outside; dentro, só o que vier depois.
+static void touch_over(float x, float y, float w, float h, uint16_t outside)
+{
+	touch_reset();
+	touch(0, 0, 1280, 720, T_NOW, outside);
+	touch(x, y, w, h, T_NOW, 0);
+}
+
+// A dica de um botão no rodapé também é o botão. "LB RB" são dois, um em cada metade.
+static void touch_key(float x, float cy, float w, const char *button)
+{
+	static const struct {
+		const char *name;
+		uint16_t press;
+	} known[] = { { "A", INPUT_GAMEPAD_A }, { "B", INPUT_GAMEPAD_B }, { "X", INPUT_GAMEPAD_X }, { "Y", INPUT_GAMEPAD_Y }, { "START", INPUT_GAMEPAD_START },
+		{ "BACK", INPUT_GAMEPAD_BACK }, { "LB", INPUT_GAMEPAD_LEFT_SHOULDER }, { "RB", INPUT_GAMEPAD_RIGHT_SHOULDER }, { "BAIXO", INPUT_GAMEPAD_DPAD_DOWN },
+		{ "DIREITA", INPUT_GAMEPAD_DPAD_RIGHT }, { "ESQUERDA", INPUT_GAMEPAD_DPAD_LEFT } };
+	const float x0 = x - 10, y = cy - 24, wide_one = w + 20, h = 48;
+	if (!strcmp(button, "LB RB")) {
+		touch(x0, y, wide_one / 2, h, T_NOW, INPUT_GAMEPAD_LEFT_SHOULDER);
+		touch(x0 + wide_one / 2, y, wide_one / 2, h, T_NOW, INPUT_GAMEPAD_RIGHT_SHOULDER);
+	}
+	for (size_t i = 0; i < sizeof known / sizeof *known; i++)
+		if (!strcmp(button, known[i].name))
+			touch(x0, y, wide_one, h, T_NOW, known[i].press);
+}
+
+// ---- o dedo ----
+
+static bool touch_matches(const TouchZone *z)
+{
+	for (int i = 0; i < z->count; i++)
+		if (memcmp(z->set[i].at, &z->set[i].to, z->set[i].size))
+			return false;
+	return true;
+}
+
+static void touch_apply(const TouchZone *z)
+{
+	if (!touch_matches(z))
+		confirm = -1;
+	for (int i = 0; i < z->count; i++)
+		memcpy(z->set[i].at, &z->set[i].to, z->set[i].size);
+}
+
+static const TouchZone *touch_at(float x, float y)
+{
+	for (int i = zone_count - 1; i >= 0; i--)
+		if (x >= zones[i].x0 && x < zones[i].x1 && y >= zones[i].y0 && y < zones[i].y1)
+			return &zones[i];
+	return NULL;
+}
+
+// Numa lista a seta anda a partir do escolhido, que pode estar do outro lado da tela: antes ele pula para a beirada que vai correr.
+static void touch_edge(const TouchZone *from, uint16_t arrow, float x, float y)
+{
+	const bool down = from->flags & T_DOWN;
+	const int way = arrow & (INPUT_GAMEPAD_DPAD_DOWN | INPUT_GAMEPAD_DPAD_RIGHT) ? 1 : -1;
+	const TouchZone *best = NULL;
+	float score = 0;
+	for (int i = 0; i < zone_count; i++) {
+		const TouchZone *z = &zones[i];
+		if (!z->count || z->flags != from->flags || z->set[z->count - 1].at != from->set[from->count - 1].at)
+			continue;
+		// só quem aparece quase inteiro
+		if ((z->x1 - z->x0) < z->w * 0.6f || (z->y1 - z->y0) < z->h * 0.6f)
+			continue;
+		const float off = down ? (z->x0 + z->x1) / 2 - x : (z->y0 + z->y1) / 2 - y;
+		const float s = (down ? z->y0 : z->x0) * way * 100 - (off < 0 ? -off : off);
+		if (!best || s > score) {
+			best = z;
+			score = s;
+		}
+	}
+	if (best)
+		touch_apply(best);
+}
+
+static bool touch_dragged; // as setas deste quadro vieram do dedo
+
+// Uma vez por quadro, antes da entrada: devolve os botões que o dedo apertou.
+static uint16_t touch_frame(void)
+{
+	enum { SLACK = 18, HOLD = 36 };
+	static bool down, done, dragging;
+	static TouchZone at;
+	static bool on_zone;
+	static float x0, y0, last_x, last_y, moved, speed;
+	static int frames, axis; // axis: 1 para os lados, 2 para cima e para baixo
+	static bool loose;       // o escolhido mudou por arrastar, não por alguém tocar nele
+	static uint16_t went;    // a última seta, para saber quando ele muda de direção
+
+	touch_dragged = false;
+	float x = 0, y = 0;
+	const bool finger = porte_toque(&x, &y);
+	if (finger)
+		ui_finger(&x, &y);
+	if (finger && !down) {
+		down = true;
+		dragging = done = false;
+		frames = axis = 0;
+		moved = speed = 0;
+		went = 0;
+		x0 = last_x = x;
+		y0 = last_y = y;
+		const TouchZone *z = touch_at(x, y);
+		on_zone = z != NULL;
+		if (z)
+			at = *z;
+		return 0;
+	}
+	const bool lists = on_zone && (at.flags & (T_DOWN | T_ACROSS));
+	if (!finger && down) {
+		down = false;
+		if (dragging) {
+			if (!lists || (speed < 6 && speed > -6))
+				speed = 0;
+		} else {
+			speed = 0;
+			if (done || !on_zone || last_x < at.x0 - 20 || last_x > at.x1 + 20 || last_y < at.y0 - 20 || last_y > at.y1 + 20)
+				return 0;
+			const bool same = touch_matches(&at) && !loose;
+			loose = false;
+			touch_apply(&at);
+			if (at.flags & T_SLIDE)
+				return last_x < (at.x0 + at.x1) / 2 ? INPUT_GAMEPAD_DPAD_LEFT : INPUT_GAMEPAD_DPAD_RIGHT;
+			return at.flags & T_TWICE && !same ? 0 : at.press;
+		}
+	}
+	if (!finger && !speed)
+		return 0;
+	if (finger) {
+		frames++;
+		const float dx = x - x0, dy = y - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+		if (!dragging && !done && !(on_zone && (at.flags & T_STILL)) && (ax > SLACK || ay > SLACK)) {
+			dragging = true;
+			axis = ax > ay ? 1 : 2;
+			last_x = x;
+			last_y = y;
+		}
+		if (!dragging) {
+			last_x = x;
+			last_y = y;
+			if (!done && on_zone && frames > HOLD && (at.flags & T_TWICE) && (at.press & INPUT_GAMEPAD_A)) {
+				done = true;
+				touch_apply(&at);
+				return INPUT_GAMEPAD_Y;
+			}
+			return 0;
+		}
+		const float by = axis == 1 ? x - last_x : y - last_y;
+		speed = speed * 0.5f + by * 0.5f;
+		moved += by;
+		last_x = x;
+		last_y = y;
+	} else {
+		speed *= 0.95f;
+		if (speed < 2 && speed > -2)
+			speed = 0;
+		moved += speed;
+	}
+
+	if (on_zone && (at.flags & T_SLIDE) && axis == 1) {
+		if (moved > -12 && moved < 12)
+			return 0;
+		touch_apply(&at);
+		const bool more = moved > 0;
+		moved += more ? -12 : 12;
+		return more ? INPUT_GAMEPAD_DPAD_RIGHT : INPUT_GAMEPAD_DPAD_LEFT;
+	}
+	if (touch_pages) {
+		// uma aba por gesto
+		if (done || axis != 1 || (moved < 60 && moved > -60))
+			return 0;
+		done = true;
+		return moved < 0 ? INPUT_GAMEPAD_RIGHT_SHOULDER : INPUT_GAMEPAD_LEFT_SHOULDER;
+	}
+	// uma lista só corre no sentido dela
+	if (lists && !(at.flags & (axis == 1 ? T_ACROSS : T_DOWN)))
+		return 0;
+	float step = !on_zone || at.w > 1000 || (axis == 2 && at.h > 600) ? 120 : axis == 1 ? at.w : at.h;
+	step = step < 44 ? 44 : step > 260 ? 260 : step;
+	const float need = went ? step : step * 0.5f;
+	if (moved < need && moved > -need)
+		return 0;
+	// o conteúdo segue o dedo: puxar para a esquerda mostra o que está à direita
+	const uint16_t arrow = axis == 1 ? moved < 0 ? INPUT_GAMEPAD_DPAD_RIGHT : INPUT_GAMEPAD_DPAD_LEFT : moved < 0 ? INPUT_GAMEPAD_DPAD_DOWN : INPUT_GAMEPAD_DPAD_UP;
+	moved += moved < 0 ? need : -need;
+	if (arrow != went) {
+		loose = lists;
+		if (lists)
+			touch_edge(&at, arrow, x0, y0);
+		else if (on_zone && (at.flags & T_FOCUS) && at.count)
+			memcpy(at.set[0].at, &at.set[0].to, at.set[0].size);
+	}
+	went = arrow;
+	touch_dragged = true;
+	return arrow;
+}

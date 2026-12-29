@@ -284,8 +284,11 @@ static void blocks_hints(const Hint *list, int n)
 		w = w < 28 ? 28 : w;
 		ui_round(x, 660, w, 28, 14, colour, colour);
 		centered(x + w / 2, 665, UI_SMALLB, WHITE, 0, list[i].button);
+		const float from = x;
 		x += w + 9;
-		x += ui_text(x, 663, UI_BODY, WHITE, 0, list[i].text) + 26;
+		x += ui_text(x, 663, UI_BODY, WHITE, 0, list[i].text);
+		touch_key(from, 674, x - from, list[i].button);
+		x += 26;
 	}
 }
 
@@ -392,8 +395,11 @@ static void home_blocks(void)
 	for (int i = 0; i < PAGES; i++) {
 		// a escolhida é mais forte e um pouco mais larga
 		const UiFont font = i == block_page ? UI_TITLE : UI_LIGHT;
-		x += ui_text(x, i == block_page ? 81 : 80, font, i == block_page ? WHITE : 0x99FFFFFF, 0, page_names[i]) + 32;
+		const float w = ui_text(x, i == block_page ? 81 : 80, font, i == block_page ? WHITE : 0x99FFFFFF, 0, page_names[i]);
+		touch(x - 14, 74, w + 28, 60, T_NOW, 0, SET(block_page, i));
+		x += w + 32;
 	}
+	touch_pages = true;
 	for (int p = 0; p < PAGES; p++) {
 		const float left = BLOCK_X + (p - at) * PAGE_STEP;
 		if (left > 1280 || left + PAGE_W < 0)
@@ -408,11 +414,18 @@ static void home_blocks(void)
 		for (int pass = 0; pass < 2; pass++)
 			for (int i = 0; i < block_count[p]; i++) {
 				const bool lit = p == block_page && i == block_sel[p];
-				if (lit == (pass == 1))
-					draw_block(&blocks[p][i], left, lit, grow);
+				const Block *b = &blocks[p][i];
+				if (lit != (pass == 1))
+					continue;
+				draw_block(b, left, lit, grow);
+				if (b->kind != B_EMPTY && p == block_page)
+					touch(left + b->x, BLOCK_Y + b->y, b->w, b->h, b->item >= 0 ? T_TWICE : T_NOW, INPUT_GAMEPAD_A, SET(block_sel[p], i));
 			}
 		// as vizinhas ficam apagadas: o próprio fundo por cima, quase inteiro
 		const float off = p > at ? p - at : at - p;
+		// o pedaço que aparece da página do lado leva para ela
+		if (p != block_page)
+			touch(left, BLOCK_Y, PAGE_W, PAGE_H, T_NOW, 0, SET(block_page, p));
 		if (off > 0.004f) {
 			ui_clip(left - 12, BLOCK_Y - 8, PAGE_W + 24, PAGE_H + 40);
 			const float over = (off > 1 ? 1 : off) * 0.68f;
@@ -463,6 +476,7 @@ static void library_blocks(void)
 			const float s = pass ? 0.05f * grow : 0, w = W * (1 + s), h = H * (1 + s), px = cx - W * s / 2, py = cy - H * s / 2;
 			ui_shadow(px, py + (pass ? 14 : 4), w, h, 8, pass ? 40 : 12, pass ? 0xA0000000 : 0x58000000);
 			clean_tile(shown[i], px, py, w, h, 8, true);
+			touch(cx, cy, W, H, T_TWICE | T_ACROSS, INPUT_GAMEPAD_A, SET(on_lists, false), SET(selected, i));
 			if (pass && !on_lists)
 				ui_ring(px, py, w, h, 8, 0, 4, WHITE);
 		}
@@ -520,7 +534,9 @@ static void details_blocks(int n)
 	}
 	for (int pass = 0; pass < 2; pass++)
 		for (int i = 0; i < DETAIL_ITEMS; i++)
-			if ((i == detail_sel) == (pass == 1))
+			if ((i == detail_sel) == (pass == 1)) {
 				draw_block(&all[i], BLOCK_X, pass, grow);
+				touch(BLOCK_X + all[i].x, BLOCK_Y + all[i].y, all[i].w, all[i].h, T_NOW, INPUT_GAMEPAD_A, SET(detail_sel, i));
+			}
 	blocks_hints((const Hint[]){ { "A", "Escolher" }, { "X", "Favorito" }, { "B", "Voltar" } }, 3);
 }

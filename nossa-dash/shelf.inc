@@ -49,6 +49,7 @@ static void shelf_top(bool only_corner, float y)
 		const float w = ui_text(x, y + 6, on ? UI_BOLD : UI_BODY, WHITE, 0, areas[i].name);
 		if (on)
 			ui_rect(x, y + 34, w, 4, WHITE);
+		touch(x - 12, y - 14, w + 24, 62, T_NOW, 0, SET(want_area, i));
 		x += w + 26;
 	}
 	avatar(1200, y, 32, 16);
@@ -68,6 +69,7 @@ static void shelf_hints(float y, const Hint *list, int n)
 		x -= w + 9;
 		ui_round(x, y, w, 28, 5, WHITE, WHITE);
 		centered(x + w / 2, y + 5, UI_SMALLB, SHELF_INK, 0, list[i].button);
+		touch_key(x, y + 14, w + 9 + ui_width(UI_BODY, list[i].text), list[i].button);
 		x -= 24;
 	}
 }
@@ -185,8 +187,10 @@ static void doors_shelf(void)
 	wide_title(48, 142, 1.16f, 1184, WHITE, false, areas[area_now()].name);
 	for (int i = 0; i < n; i++) {
 		const float x = 58 + (i - scroll) * STEP;
-		if (x > -230 && x < 1290)
+		if (x > -230 && x < 1290) {
 			white_box(x, i == at ? 32 * grow : 0, i == at, -1, doors[i].icon, doors[i].name);
+			touch(x, 214, 212, 290, T_TWICE | T_ACROSS, INPUT_GAMEPAD_A, SET(door_sel[home_page], i));
+		}
 	}
 	board(504, 216, shade(wall, 0.72f));
 	ui_text(58, 540, UI_HEAD, WHITE, 1160, doors[at].name);
@@ -217,8 +221,10 @@ static void home_shelf(void)
 				if (!shelf_wraps() && (at < 0 || at >= shown_count))
 					break;
 				const float x = (side < 0 ? 446 - i * SPINE : 946 + (i - 1) * SPINE) + slide * SPINE;
-				if (x > -48 && x < 1280)
+				if (x > -48 && x < 1280) {
 					spine(shown[((at % shown_count) + shown_count) % shown_count], x);
+					touch(x, 290, SPINE, 318, T_TWICE, INPUT_GAMEPAD_A, SET(selected, ((at % shown_count) + shown_count) % shown_count));
+				}
 			}
 	}
 	ui_gradient(0, 584, 1280, 22, 0x00000000, 0x59000000);
@@ -232,6 +238,7 @@ static void home_shelf(void)
 	const float in = 1 - (slide < 0 ? -slide : slide);
 	disc(n, 472 + 168 * in, 300, 286, wall);
 	case_front(n, 458, 254 + 22 * (1 - in), 300, 364, box_colour(n));
+	touch(458, 254, 460, 352, T_TWICE, INPUT_GAMEPAD_A, SET(selected, selected));
 
 	char line[96];
 	int lists = 0, at = 0, after = -1;
@@ -253,6 +260,8 @@ static void home_shelf(void)
 		snprintf(line, sizeof line, "Prateleira %d de %d, suba para voltar", at, lists);
 	ui_text(48, 671, UI_SMALL, WHITE, 390, line);
 	play_label(n, 458, 634);
+	touch(458, 626, 364, 70, T_NOW, INPUT_GAMEPAD_A);
+	touch(48, 626, 390, 76, T_NOW, INPUT_GAMEPAD_DPAD_DOWN); // a próxima prateleira
 	shelf_hints(652, (const Hint[]){ { "Y", "Abrir caixa" }, { "X", "Favorito" }, { "A", items[n].game ? "Jogar" : "Abrir" } }, 3);
 }
 
@@ -307,6 +316,7 @@ static void boxes_shelf(uint32_t wall)
 				continue;
 			ui_shadow(x, y + (pass ? 16 : 6), w, h, 5, pass ? 40 : 12, pass ? 0xB0000000 : 0x73000000);
 			clean_tile(shown[i], x, y, w, h, 5, !pass);
+			touch(x, y, w, h, T_TWICE | T_DOWN, INPUT_GAMEPAD_A, SET(on_lists, false), SET(selected, i));
 			ui_hgradient(x + 1, y + 4, 5, h - 8, 0x8CFFFFFF, 0x0DFFFFFF);
 			if (pass && !on_lists)
 				ui_ring(x, y, w, h, 5, 0, 4, WHITE);
@@ -344,10 +354,13 @@ static void programs_shelf(void)
 	for (int i = 0; i < shown_count; i++) {
 		const float x = 58 + (i - scroll) * STEP;
 		if (x > -230 && x < 1290)
+			touch(x, 214, 212, 290, T_TWICE | T_ACROSS, INPUT_GAMEPAD_A, SET(selected, i));
+		if (x > -230 && x < 1290)
 			white_box(x, i == selected ? 32 * grow : 0, i == selected, shown[i], item_icon(shown[i]), items[shown[i]].name);
 	}
 	board(504, 216, 0xFF3F474E);
 	play_label(shown[selected], 58, 536);
+	touch(58, 526, 364, 76, T_NOW, INPUT_GAMEPAD_A);
 	ui_text(446, 545, UI_BOLD, WHITE, 780, items[shown[selected]].name);
 	char line[48];
 	snprintf(line, sizeof line, "Programa %d de %d", selected + 1, shown_count);
@@ -401,6 +414,7 @@ static void details_shelf(int n, bool from_library)
 	ui_glow(538, 331, 900, 640, 0x48FFFFFF);
 	shelf_top(true, 24);
 	ui_icon(ICON_BACK, 48, 28, 24, WHITE);
+	touch(36, 10, 200, 60, T_NOW, INPUT_GAMEPAD_B);
 	ui_text(82, 30, UI_BOLD, WHITE, 0, !from_library ? "Prateleira" : tab == PROGRAMS ? "Programas" : "Biblioteca");
 	ui_shadow(48, 106, 868, 566, 14, 60, 0x8C000000);
 	ui_round(48, 78, 868, 566, 14, dark, dark);
@@ -423,6 +437,7 @@ static void details_shelf(int n, bool from_library)
 			ui_round(78, y, 370, 46, 4, c, c);
 		ui_icon(i == DETAIL_STAR && star ? ICON_STAR_FULL : detail_icons[i], 92, y + 12, 22, lit ? WHITE : SHELF_INK);
 		ui_text(128, y + 12, UI_BOLD, lit ? WHITE : SHELF_INK, 310, detail_name(n, i));
+		touch(78, y, 370, 46, T_NOW, INPUT_GAMEPAD_A, SET(detail_sel, i));
 	}
 
 	// o disco no lugar dele

@@ -38,6 +38,9 @@ void ui_end(void);
 // O que vier depois só aparece dentro deste retângulo; ui_noclip volta à tela inteira.
 void ui_clip(float x, float y, float w, float h);
 void ui_noclip(void);
+// O retângulo de agora: esquerda, cima, direita, baixo. ui_finger leva um ponto da tela para a mesma conta, com a imagem reduzida ou não.
+void ui_seen(float out[4]);
+void ui_finger(float *x, float *y);
 
 void ui_rect(float x, float y, float w, float h, uint32_t argb);
 void ui_gradient(float x, float y, float w, float h, uint32_t top, uint32_t bottom);

@@ -185,6 +185,7 @@ void userAppInit(void)
 	padInitialize(&pads[1], HidNpadIdType_No2);
 	padInitialize(&pads[2], HidNpadIdType_No3);
 	padInitialize(&pads[3], HidNpadIdType_No4);
+	hidInitializeTouchScreen();
 	const Result games = nsInitialize(), net = nifmInitialize(NifmServiceType_User), power = spsmInitialize();
 	const u32 v = hosversionGet();
 	xsdk_log_write("switch: sistema %u.%u.%u%s, tipo %d, jogos %x, rede %x, energia %x", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v),
@@ -268,6 +269,16 @@ uint32_t XamInputGetState(uint32_t user, uint32_t flags, INPUT_STATE *state)
 	state->gamepad.thumb_lx = (int16_t)stick.x;
 	state->gamepad.thumb_ly = (int16_t)stick.y;
 	return ERROR_SUCCESS;
+}
+
+bool porte_toque(float *x, float *y)
+{
+	HidTouchScreenState now = { 0 };
+	if (!hidGetTouchScreenStates(&now, 1) || now.count < 1)
+		return false;
+	*x = (float)now.touches[0].x;
+	*y = (float)now.touches[0].y;
+	return true;
 }
 
 // ---- no lugar do menu HOME ----

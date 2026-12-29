@@ -872,6 +872,8 @@ static void browse_open(void)
 		launch(next);
 }
 
+static int confirm = -1; // ação esperando o segundo A
+#include "toque.inc"
 #include "screens.inc"
 #include "settings.inc"
 #include "people.inc"
@@ -1373,6 +1375,20 @@ static void get_port(int i)
 	toast(line);
 }
 
+// A linha das categorias: 0 é a busca, 1 são todos.
+static void open_group(int at)
+{
+	int all[SHOP_MAX], total;
+	Group groups[GROUPS];
+	if (at < 0 || at > shop_groups(groups, &total) + 1)
+		return;
+	group_at = at;
+	if (at)
+		snprintf(group_name, sizeof group_name, "%s", at > 1 ? groups[at - 2].name : "");
+	if (at && grid_shown(all))
+		shop_pick(all[0]);
+}
+
 static void input_grid(uint16_t pressed, int dx, int dy)
 {
 	int all[SHOP_MAX], total;
@@ -1403,11 +1419,7 @@ static void input_grid(uint16_t pressed, int dx, int dy)
 	}
 	if (on_groups) {
 		if (dy && group_at + dy >= 0 && group_at + dy < m) {
-			group_at += dy;
-			if (group_at)
-				snprintf(group_name, sizeof group_name, "%s", group_at > 1 ? groups[group_at - 2].name : "");
-			if (group_at && grid_shown(all))
-				shop_pick(all[0]);
+			open_group(group_at + dy);
 		} else if ((pressed & INPUT_GAMEPAD_A) && !group_at) {
 			open_keyboard(KEYS_SHOP, "Buscar na Loja", 24);
 		} else if ((dx > 0 || (pressed & INPUT_GAMEPAD_A)) && n) {
@@ -1907,13 +1919,9 @@ static void change_tab(int to)
 	relist(false);
 }
 
-// LB e RB passam pelas áreas da dash. As listas de jogos ficam dentro da biblioteca, no direcional.
-static void turn_area(int by)
+// As áreas da dash passam com LB e RB. As listas de jogos ficam dentro da biblioteca, no direcional.
+static void enter_area(int to)
 {
-	int to = area_now();
-	do
-		to = (to + by + AREAS) % AREAS;
-	while (!area_shown(to));
 	zone = Z_GAMES;
 	card = 0;
 	on_lists = false;
@@ -1922,6 +1930,15 @@ static void turn_area(int by)
 	if (areas[to].tab)
 		tab = areas[to].tab;
 	relist(false);
+}
+
+static void turn_area(int by)
+{
+	int to = area_now();
+	do
+		to = (to + by + AREAS) % AREAS;
+	while (!area_shown(to));
+	enter_area(to);
 }
 
 static int turn_of(uint16_t pressed)
@@ -2318,9 +2335,45 @@ static void input(uint16_t pressed)
 		input_home(pressed, dx, dy);
 }
 
+// O toque muda a escolha direto na variável; aqui vai o que as telas fazem junto com essa troca.
+static uint16_t input_touch(void)
+{
+	const int game = selected, item = shop_sel, part = section, group = group_at, page = block_page, room = csel[CT_ROOMS];
+	const uint16_t pressed = touch_frame();
+	const int area = want_area, target = want_go, style = want_style;
+	want_area = want_go = want_style = -1;
+	if (style >= 0 && setup)
+		set_theme(style);
+	if (area >= 0)
+		enter_area(area);
+	else if (target >= 0)
+		go(target);
+	if (selected != game && view == HOME) {
+		slide = selected > game ? 1 : -1;
+		still = 0;
+	}
+	if (shop_sel != item) {
+		const int to = shop_sel;
+		shop_sel = item;
+		shop_pick(to);
+	}
+	if (section != part) {
+		row_sel = 0;
+		message = "";
+	}
+	if (group_at != group)
+		open_group(group_at);
+	if (block_page != page)
+		fix_block(block_page);
+	if (csel[CT_ROOMS] != room)
+		room_at[0] = 0; // senão a lista voltaria para a sala de antes
+	return pressed;
+}
+
 static void draw(void)
 {
 	const int back = view >= MENU ? under : view;
+	touch_reset();
 	covers_frame();
 	if (setup) {
 		draw_setup(setup_step, setup_covers, setup_boot);
@@ -2490,8 +2543,9 @@ int main(void)
 			now |= INPUT_GAMEPAD_DPAD_UP;
 		if (state.gamepad.thumb_ly < -16000)
 			now |= INPUT_GAMEPAD_DPAD_DOWN;
-		const uint16_t pressed = repeat(now, (uint16_t)(now & ~before)) | ftp_key_wanted();
+		uint16_t pressed = repeat(now, (uint16_t)(now & ~before)) | ftp_key_wanted();
 		before = now;
+		pressed |= input_touch();
 
 		if (scan_ready) {
 			apply_edits(found, found_count);
@@ -2526,8 +2580,17 @@ int main(void)
 			open_updated();
 		if (wanted_list() != listed)
 			relist(true);
+		const bool was_list = on_lists, was_mine = on_mine;
+		const int was_item = shop_sel;
 		if (pressed)
 			input(pressed);
+		// chegar ao fim da lista com o dedo não leva o foco para o que está ao lado dela
+		if (touch_dragged && view == LIBRARY && shown_count)
+			on_lists = was_list;
+		if (touch_dragged && view == SHOP && on_mine != was_mine) {
+			on_mine = was_mine;
+			shop_pick(was_item);
+		}
 		if (wanted_list() != listed)
 			relist(false);
 		check_details();

@@ -76,6 +76,30 @@ bool ensaio_aperta(u64 buttons)
 	return R_SUCCEEDED(r);
 }
 
+// Um dedo de mentira: "x y" toca, "x y x2 y2" arrasta, "x y ms" segura.
+static bool ensaio_toca(const char *what)
+{
+	int x = 0, y = 0, x2 = 0, y2 = 0;
+	const int got = sscanf(what, "%d %d %d %d", &x, &y, &x2, &y2);
+	if (got < 2 || R_FAILED(hiddbgInitialize()))
+		return false;
+	const bool drag = got == 4;
+	const int steps = drag ? 24 : (got == 3 ? (x2 < 80 ? 80 : x2 > 5000 ? 5000 : x2) : 80) / 16;
+	Result r = 0;
+	for (int i = 0; i <= steps && R_SUCCEEDED(r); i++) {
+		const HidTouchState finger = { .x = (u32)(drag ? x + (x2 - x) * i / steps : x), .y = (u32)(drag ? y + (y2 - y) * i / steps : y),
+			.diameter_x = 15, .diameter_y = 15 };
+		r = hiddbgSetTouchScreenAutoPilotState(&finger, 1);
+		wait_ms(16);
+	}
+	hiddbgSetTouchScreenAutoPilotState(NULL, 0);
+	wait_ms(50);
+	hiddbgUnsetTouchScreenAutoPilotState();
+	hiddbgExit();
+	xsdk_log_write("ensaio: toque %s deu %x", what, r);
+	return R_SUCCEEDED(r);
+}
+
 // ---- ensaio de um jogo ----
 // Com o jogo na frente o FTP para, então ninguém comanda de longe: esta sequência anda sozinha e deixa tudo no registro e em fotos.
 
@@ -283,6 +307,8 @@ const char *porte_site(const char *arg)
 		return describe_games() ? "200 jogos.txt" : "451 nao gravou";
 	if (!strncasecmp(arg, "GAME ", 5))
 		return ensaio_jogo(arg + 5);
+	if (!strncasecmp(arg, "TOUCH ", 6))
+		return ensaio_toca(arg + 6) ? "200 tocado" : "451 nao tocou";
 	if (!strncasecmp(arg, "NRO ", 4))
 		return ensaio_programa(arg + 4);
 	// reiniciar com um jogo aberto perderia o que a pessoa não salvou

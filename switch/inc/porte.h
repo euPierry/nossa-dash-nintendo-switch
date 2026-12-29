@@ -149,6 +149,7 @@ const char *porte_programa(void); // o arquivo desta dash
 const char *porte_abrir(void);    // o jogo que um teste pediu para abrir, ou NULL
 const char *porte_site(const char *arg); // comandos SITE do FTP que são só daqui: a resposta, ou NULL se não for um deles
 void porte_controles(void);        // a janela do console para parear controles
+bool porte_toque(float *x, float *y); // o dedo na tela, em pontos de 1280x720
 void porte_sorteia(void *out, size_t size); // números que ninguém adivinha
 #ifndef NOSSA_VERSAO
 #define NOSSA_VERSAO "0.0" // o GitHub põe o número de verdade

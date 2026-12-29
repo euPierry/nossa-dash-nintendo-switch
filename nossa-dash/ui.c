@@ -96,6 +96,22 @@ void ui_clip(float x, float y, float w, float h)
 	clip[3] = (uint16_t)((y1 > 720 ? 720 : y1) - clip[1]);
 }
 
+void ui_finger(float *x, float *y)
+{
+	*x = 640 + (*x - 640) / scale;
+	*y = 360 + (*y - 360) / scale;
+}
+
+void ui_seen(float out[4])
+{
+	out[0] = clip[0];
+	out[1] = clip[1];
+	out[2] = (float)clip[0] + clip[2];
+	out[3] = (float)clip[1] + clip[3];
+	ui_finger(&out[0], &out[1]);
+	ui_finger(&out[2], &out[3]);
+}
+
 void ui_noclip(void)
 {
 	clip[0] = clip[1] = 0;

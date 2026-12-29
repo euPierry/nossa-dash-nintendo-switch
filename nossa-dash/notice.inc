@@ -172,6 +172,7 @@ static void draw_notice(void)
 		ui_shadow(x, y + 10, w, h, radius, 60, 0xD0000000);
 		ui_round(x, y, w, h, radius, PANEL, PANEL);
 	}
+	touch_over(x, y, w, h, 0);
 	const bool failed = notice == NOTICE_FAILED, waiting = notice == NOTICE_WAIT;
 	ui_round(x + pad, y + 36, 60, 60, 16, failed ? RED : ACCENT, failed ? RED : ACCENT);
 	ui_icon(failed ? ICON_CLOSE : ICON_DOWNLOAD, x + pad + 14, y + 50, 32, WHITE);
@@ -184,6 +185,8 @@ static void draw_notice(void)
 		paragraph(x + pad, y + 124, UI_BODY, TEXT, w - 2 * pad, 26, failed ? update_error()
 			: "A dash baixa, instala e abre de novo sozinha. Seus jogos, favoritos e ajustes continuam como estão.", false);
 		const float each = (w - 2 * pad - 20) / 2;
+		touch(x + pad, y + h - 100, each, 66, T_STILL, INPUT_GAMEPAD_A, SET(notice_later, false));
+		touch(x + pad + each + 20, y + h - 100, each, 66, T_STILL, INPUT_GAMEPAD_A, SET(notice_later, true));
 		notice_button(x + pad, y + h - 94, each, failed ? "Tentar de novo" : "Atualizar", !notice_later);
 		notice_button(x + pad + each + 20, y + h - 94, each, failed ? "Fechar" : "Agora não", notice_later);
 		return;
@@ -199,6 +202,8 @@ static void draw_notice(void)
 	ui_round(x + pad, y + 170, full, 12, 6, fade(TEXT, 0.15f), fade(TEXT, 0.15f));
 	ui_round(x + pad, y + 170, 12 + (full - 12) * at, 12, 6, ACCENT, ACCENT);
 	ui_text(x + pad, y + 206, UI_BODY, DIM, full, "Não desligue o Switch. A dash abre de novo no fim.");
+	if (loading && at < 1 && !update_cancelling())
+		touch(x + pad, y + h - 90, full, 66, T_STILL, INPUT_GAMEPAD_B);
 	if (loading && at < 1 && !update_cancelling())
 		notice_button(x + pad, y + h - 84, full, "B  Cancelar", false);
 }

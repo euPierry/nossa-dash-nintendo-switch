@@ -99,6 +99,7 @@ static void draw_who(void)
 			continue;
 		ui_shadow(x, top + 8, s, s, radius, 24, STYLE == STYLE_SWITCH || STYLE == STYLE_TAHOE ? 0x40042548 : 0x90000000);
 		draw_face(p, x, top, s, radius);
+		touch(cx - step / 2, y - 20, step, size + 110, T_NOW, INPUT_GAMEPAD_A, SET(who_sel, i));
 		if (lit)
 			ui_ring(x, top, s, s, radius, 4, 5, STYLE == STYLE_PS5 || STEAMY || STYLE == STYLE_XBOX ? WHITE : ACCENT);
 		const bool in = p ? p->xuid == signed_xuid : !signed_xuid;
@@ -135,6 +136,7 @@ static void draw_keys(void)
 		ui_round(x, y, w, h, r, PANEL, PANEL);
 	}
 	ui_text(x + 32, y + 24, UI_HEAD, TEXT, 0, keys_title);
+	touch_over(x, y, w, h, INPUT_GAMEPAD_B);
 	const float field = y + 68, fw = w - 64;
 	ui_round(x + 32, field, fw, 56, 12, fade(TEXT, 0.10f), fade(TEXT, 0.10f));
 	ui_border(x + 32, field, fw, 56, 12, 2, ACCENT);
@@ -152,6 +154,7 @@ static void draw_keys(void)
 			const float kx = x + 32 + c * (kw + gap), ky = field + 76 + row * (kh + gap);
 			const uint32_t back = !lit ? fade(TEXT, 0.09f) : STEAMY || STYLE == STYLE_PS5 ? WHITE : ACCENT;
 			ui_round(kx, ky, kw, kh, STEAMY ? 5 : 11, back, back);
+			touch(kx - gap / 2, ky - gap / 2, kw + gap, kh + gap, T_STILL, INPUT_GAMEPAD_A, SET(key_x, c), SET(key_y, row));
 			centered(kx + kw / 2, ky + 12, UI_NAME, !lit ? TEXT : back == WHITE ? 0xFF10131A : WHITE, 0, key_text(row, c));
 		}
 	static const Hint help[] = { { "X", "Apagar" }, { "Y", "Espaço" }, { "LB", "Maiúscula" }, { "START", "Pronto" }, { "B", "Cancelar" } };
@@ -161,7 +164,10 @@ static void draw_keys(void)
 		const float b = ui_width(UI_SMALLB, help[i].button) + 18;
 		ui_round(hx, hy, b, 26, 13, TEXT, TEXT);
 		centered(hx + b / 2, hy + 4, UI_SMALLB, STYLE == STYLE_TAHOE || STYLE == STYLE_SWITCH ? WHITE : 0xFF000000, 0, help[i].button);
+		const float from = hx;
 		hx += b + 9;
-		hx += ui_text(hx, hy + 4, UI_SMALL, TEXT, 0, help[i].text) + 26;
+		hx += ui_text(hx, hy + 4, UI_SMALL, TEXT, 0, help[i].text);
+		touch_key(from, hy + 13, hx - from, help[i].button);
+		hx += 26;
 	}
 }
