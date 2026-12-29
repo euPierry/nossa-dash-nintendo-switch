@@ -6,8 +6,12 @@
 #include "../nossa-dash/system.h"
 #include "../nossa-dash/work.h"
 
+#include <pthread.h>
 #include <stdlib.h>
+#include <string.h>
 #include <switch.h>
+
+void porte_entrada(uint64_t id); // main.c
 
 // avisos do sistema que a libnx não lista (switchbrew.org, Applet Manager)
 enum { MSG_HOME = 20, MSG_POWER = 22, MSG_SLEEP_HOT = 27, MSG_SLEEP_BATTERY = 28, MSG_AUTO_SLEEP = 29, MSG_TV_OFF = 32, MSG_NO_CARD = 33, MSG_LAUNCH = 34 };
@@ -220,9 +224,108 @@ static void ensure_save(u64 id, u64 owner, const AccountUid *user, FsSaveDataTyp
 	xsdk_log_write("casa: criar save tipo %d deu %x", (int)type, r);
 }
 
+// O armazenamento temporário é descartável e o menu da Nintendo limpa o que sobra. Sem essa limpeza, um resto de
+// uma queda fez o Zelda fechar sozinho logo ao abrir.
+static void limpar_temporario(u64 id)
+{
+	FsSaveDataInfoReader reader;
+	if (R_FAILED(fsOpenSaveDataInfoReader(&reader, FsSaveDataSpaceId_Temporary)))
+		return;
+	u64 velhos[8];
+	int n = 0;
+	FsSaveDataInfo info;
+	s64 lidos = 0;
+	while (n < 8 && R_SUCCEEDED(fsSaveDataInfoReaderRead(&reader, &info, 1, &lidos)) && lidos == 1)
+		if (info.application_id == id && info.save_data_type == FsSaveDataType_Temporary)
+			velhos[n++] = info.save_data_id;
+	fsSaveDataInfoReaderClose(&reader);
+	for (int i = 0; i < n; i++)
+		note("limpar temporario", fsDeleteSaveDataFileSystemBySaveDataSpaceId(FsSaveDataSpaceId_Temporary, velhos[i]));
+}
+
+// Enquanto o jogo carrega, o processador vai a 1785 MHz (o mesmo que o sistema usa em carregamentos), pelo sys-clk.
+// Só se ninguém escolheu um perfil no menu; volta depois de 30 s.
+static volatile bool acelerando;
+
+static bool sysclk_abre(Service *s)
+{
+	Handle h;
+	const SmServiceName nome = smEncodeName("sys:clk");
+	// se dá para registrar o nome, o sys-clk não está rodando, e pedir o serviço travaria
+	if (R_SUCCEEDED(smRegisterService(&h, nome, false, 1))) {
+		svcCloseHandle(h);
+		smUnregisterService(nome);
+		return false;
+	}
+	return R_SUCCEEDED(smGetService(s, "sys:clk"));
+}
+
+static bool sysclk_forcadas(Service *s, u32 forcadas[3])
+{
+	struct {
+		u8 ligado;
+		u64 programa;
+		u32 perfil;
+		u32 freqs[3], reais[3], forcadas[3], temps[3];
+		s32 energia[2];
+		u32 ram[2];
+	} c;
+	if (R_FAILED(serviceDispatchOut(s, 2, c)))
+		return false;
+	memcpy(forcadas, c.forcadas, sizeof c.forcadas);
+	return true;
+}
+
+static Result sysclk_cpu(Service *s, u32 hz)
+{
+	const struct {
+		u32 modulo, hz;
+	} a = { 0, hz };
+	return serviceDispatchIn(s, 8, a);
+}
+
+enum { CPU_CARGA = 1785000000 };
+
+static void *soltar(void *unused)
+{
+	(void)unused;
+	svcSleepThread(30 * SECOND);
+	Service s;
+	if (sysclk_abre(&s)) {
+		u32 f[3];
+		// se GPU ou memória estão forçadas, a pessoa escolheu um perfil nesse meio tempo: deixa como está
+		if (sysclk_forcadas(&s, f) && f[0] == CPU_CARGA && !f[1] && !f[2])
+			sysclk_cpu(&s, 0);
+		serviceClose(&s);
+	}
+	acelerando = false;
+	return NULL;
+}
+
+static void acelerar_carga(void)
+{
+	Service s;
+	if (acelerando || !sysclk_abre(&s))
+		return;
+	u32 f[3];
+	pthread_t thread;
+	if (sysclk_forcadas(&s, f) && !f[0] && !f[1] && !f[2] && R_SUCCEEDED(sysclk_cpu(&s, CPU_CARGA))) {
+		acelerando = true;
+		if (pthread_create(&thread, NULL, soltar, NULL) == 0)
+			pthread_detach(thread);
+		else {
+			sysclk_cpu(&s, 0);
+			acelerando = false;
+		}
+		xsdk_log_write("casa: processador no modo de carregamento");
+	}
+	serviceClose(&s);
+}
+
 static bool start(AppletApplication *next, u64 id)
 {
 	appletUnlockForeground();
+	acelerar_carga();
 	const Result r = appletApplicationStart(next);
 	xsdk_log_write("casa: abrir %016llX deu %x", (unsigned long long)id, r);
 	if (R_FAILED(r)) {
@@ -232,6 +335,7 @@ static bool start(AppletApplication *next, u64 id)
 	game = *next;
 	game_id = id;
 	playing = true;
+	porte_entrada(id); // o jogo carrega enquanto a animação passa
 	go_to_game();
 	return true;
 }
@@ -304,6 +408,7 @@ void casa_jogo(u64 id)
 		return;
 	}
 	note("preparar o jogo", nsTouchApplication(id));
+	limpar_temporario(id);
 	if (needs_user)
 		ensure_save(id, n->save_data_owner_id, &user, FsSaveDataType_Account, n->user_account_save_data_size, n->user_account_save_data_journal_size);
 	ensure_save(id, n->save_data_owner_id, NULL, FsSaveDataType_Device, n->device_save_data_size, n->device_save_data_journal_size);

@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <string.h>
@@ -2436,6 +2437,10 @@ static void draw(void)
 		draw_stats();
 }
 
+#ifdef NOSSA_SWITCH
+#include "entrada.inc"
+#endif
+
 // Plugins de sistema a carregar junto com a dash, um caminho por linha (\Device\Harddisk0\Partition1\...).
 // Existe enquanto a dash abre com plugins. Se o console travar nessa hora, ela sobra e a próxima abertura vai sem eles.
 #define PLUGINS_MARK "game:\\plugins-abrindo.txt"
@@ -2623,6 +2628,9 @@ int main(void)
 		uint32_t address;
 		if (!NT_SUCCESS(xsdk_present_begin(&address, 5000)))
 			break;
+#ifdef NOSSA_SWITCH
+		screen_w = width, screen_h = height;
+#endif
 		xsdk_gpu_set_target(width, height);
 		ui_begin();
 		// com o dedo levando a fileira, a animação da troca somaria de novo o mesmo caminho
