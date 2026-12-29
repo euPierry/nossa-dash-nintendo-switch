@@ -160,8 +160,11 @@ static size_t read_cnmt(Job *j, const NcmContentId *id, u8 *out)
 	FsDir dir;
 	size_t size = 0;
 	Result r = ncmContentStorageGetPath(&j->storage, where, sizeof where, id);
-	if (R_SUCCEEDED(r)) // com todos os atributos: os firmwares novos pedem
-		r = fsOpenFileSystemWithId(&fs, 0, FsFileSystemType_ContentMeta, where, FsContentAttributes_All);
+	u64 program = 0;
+	if (R_SUCCEEDED(r) && hosversionAtLeast(17, 0, 0)) // do 17 em diante o sistema quer saber de quem é o conteúdo
+		r = ncmContentStorageGetProgramId(&j->storage, &program, id, FsContentAttributes_All);
+	if (R_SUCCEEDED(r))
+		r = fsOpenFileSystemWithId(&fs, program, FsFileSystemType_ContentMeta, where, FsContentAttributes_All);
 	if (R_FAILED(r)) {
 		xsdk_log_write("instalar: abrir a ficha deu %x (%s)", r, where);
 		return 0;

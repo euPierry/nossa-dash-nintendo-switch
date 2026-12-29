@@ -156,6 +156,7 @@ static void build_rows(void)
 			add_row(ROW_INFO, DO_NOTHING, ICON_DATABASE, "Cartão SD", "", scan_busy ? "Lendo..." : "Sem leitura");
 #ifdef NOSSA_SWITCH
 		add_row(ROW_LINK, DO_NET_INSTALL, ICON_DOWNLOAD, "Instalar pela rede", "Direto do seu servidor, como no DBI", "");
+		add_row(ROW_LINK, DO_SPHAIRA, ICON_FILE_GEAR, "Sphaira", "Instalar (USB, XCI, servidor) e gerenciar. Código aberto", "");
 		add_row(ROW_LINK, DO_INSTALLED, ICON_GRID, "Jogos instalados", "Tamanho, atualizações e apagar", "");
 		add_row(ROW_LINK, DO_SAVES, ICON_DOWNLOAD, "Saves", "Guardar no cartão e restaurar", "");
 #endif
