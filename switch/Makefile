@@ -9,7 +9,7 @@ export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITPRO)/devkitA64/bin:$(PATH)
 DASH     := ../nossa-dash
 BUILD    := build
 VERSAO   ?= 0.0
-FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c ports.c package.c) comum.c ausente.c sistema_switch.c casa_switch.c perfis_switch.c ensaio.c rede.c tela_switch.c
+FONTES   := $(addprefix $(DASH)/,main.c ui.c covers.c looks.c work.c community.c update.c tls.c ftp.c pipe.c ports.c package.c) comum.c ausente.c sistema_switch.c casa_switch.c cheio_switch.c perfis_switch.c ensaio.c rede.c tela_switch.c
 OBJETOS  := $(addprefix $(BUILD)/,$(notdir $(FONTES:.c=.o)))
 VPATH    := $(DASH) . abridor
 
@@ -50,6 +50,19 @@ $(BUILD)/abridor-%.nsp: $(BUILD)/abridor.elf abridor/abridor.json
 	sed 's/010000000000100B/$*/' abridor/abridor.json > $(BUILD)/abridor-$*.json
 	npdmtool $(BUILD)/abridor-$*.json $(BUILD)/abridor-$*/main.npdm
 	build_pfs0 $(BUILD)/abridor-$* $@
+
+# o carregador de homebrew que entra no lugar de um jogo instalado, com a memória toda (vai dentro da dash)
+$(BUILD)/hbl.elf: hbl/main.c hbl/trampoline.s hbl/hbl.json | $(BUILD)
+	$(CC) -g -O2 -Wall -ffunction-sections $(ARCH) -D__SWITCH__ -DVERSION='"v2.4.5-nossa"' -I$(LIBNX)/include hbl/main.c hbl/trampoline.s \
+		-specs=$(LIBNX)/switch.specs -Wl,-wrap,exit -L$(LIBNX)/lib -lnx -o $@
+
+$(BUILD)/hbl.nsp: $(BUILD)/hbl.elf hbl/hbl.json
+	mkdir -p $(BUILD)/hbl
+	elf2nso $< $(BUILD)/hbl/main
+	npdmtool hbl/hbl.json $(BUILD)/hbl/main.npdm
+	build_pfs0 $(BUILD)/hbl $@
+
+$(BUILD)/cheio_switch.o: $(BUILD)/hbl.nsp
 
 $(BUILD)/casa_switch.o: $(BUILD)/abridor-010000000000100B.nsp $(BUILD)/abridor-0100000000001042.nsp
 $(BUILD)/ports.o: $(DASH)/frases.txt

@@ -31,15 +31,19 @@ static volatile bool wants_home, wants_close;
 static volatile bool window_open; // uma janela do sistema, ou um homebrew, está por cima da dash
 static bool wants_next, to_start;
 static u64 game_id;
+static bool hosting;        // o "jogo" aberto é um .nro, com a memória toda
+static char hosted[512];    // qual .nro
+static void end_hosted(void);
 
 bool casa_ativa(void) { return appletGetAppletType() == AppletType_SystemApplet; }
 
 bool casa_jogando(void) { return playing; }
 bool casa_na_frente(void) { return away; }
-bool casa_janela(void) { return window_open; }
+bool casa_janela(void) { return window_open || hosting; }
+bool casa_hospedando(void) { return hosting; }
 void casa_pede_home(void) { wants_home = true; }
 void casa_pede_fim(void) { wants_close = true; }
-uint64_t casa_jogo_aberto(void) { return playing ? game_id : 0; }
+uint64_t casa_jogo_aberto(void) { return !playing ? 0 : hosting ? 1 : game_id; }
 
 static void note(const char *what, Result r)
 {
@@ -143,10 +147,17 @@ static void game_over(void)
 	const Result why = serviceDispatch(&game.s, 30); // GetResult, o número por trás do motivo
 	appletApplicationClose(&game);
 	playing = false;
+	const bool program = hosting;
+	hosting = false;
 	xsdk_log_write("casa: %016llX fechou, motivo %d (%x, %04u-%04u)", (unsigned long long)game_id, (int)reason, why, 2000 + R_MODULE(why), R_DESCRIPTION(why));
-	if (why == MAKERESULT(128, 35)) // o sistema nem chegou a abrir
+	struct stat st;
+	if (program && stat("game:\\fechou.txt", &st) == 0)
+		remove("game:\\fechou.txt"); // o programa saiu sozinho e nós encerramos o processo
+	else if (program && reason == AppletApplicationExitReason_Unexpected)
+		porte_avisa("O programa fechou por causa de um erro");
+	else if (why == MAKERESULT(128, 35)) // o sistema nem chegou a abrir
 		porte_avisa("O sistema não deixou este jogo abrir");
-	else if (reason == AppletApplicationExitReason_Unexpected)
+	else if (!program && reason == AppletApplicationExitReason_Unexpected)
 		porte_avisa("O jogo fechou por causa de um erro");
 	if (away)
 		come_back();
@@ -340,7 +351,8 @@ static void acelerar_carga(void)
 	serviceClose(&s);
 }
 
-static bool start(AppletApplication *next, u64 id)
+// animate: a entrada do jogo, com a capa dele; um programa que usa o lugar de um jogo não mostra a capa do outro
+static bool start(AppletApplication *next, u64 id, bool animate)
 {
 	appletUnlockForeground();
 	acelerar_carga();
@@ -353,7 +365,8 @@ static bool start(AppletApplication *next, u64 id)
 	game = *next;
 	game_id = id;
 	playing = true;
-	porte_entrada(id); // o jogo carrega enquanto a animação passa
+	if (animate)
+		porte_entrada(id); // o jogo carrega enquanto a animação passa
 	go_to_game();
 	return true;
 }
@@ -384,7 +397,7 @@ void casa_jogo(u64 id)
 {
 	static u64 asked;
 	static u64 asked_at;
-	if (playing && id == game_id) {
+	if (playing && id == game_id && !hosting) {
 		go_to_game();
 		return;
 	}
@@ -443,7 +456,7 @@ void casa_jogo(u64 id)
 		porte_avisa("Este jogo não abriu");
 		return;
 	}
-	if (!start(&next, id))
+	if (!start(&next, id, true))
 		porte_avisa("Este jogo não abriu");
 }
 
@@ -549,12 +562,86 @@ static bool ensure_opener(void)
 	return all;
 }
 
+// ---- um .nro com a memória toda ----
+
+// O primeiro jogo instalado que o sistema deixa abrir. Só o lugar dele é usado.
+static u64 find_host(void)
+{
+	NsApplicationRecord records[16];
+	s32 n = 0, at = 0;
+	while (R_SUCCEEDED(nsListApplicationRecord(records, 16, at, &n)) && n > 0) {
+		for (int i = 0; i < n; i++) {
+			const u64 id = records[i].application_id;
+			if ((jogo_estado(id) & JOGO_ABRE) && R_SUCCEEDED(nsCheckApplicationLaunchVersion(id)))
+				return id;
+		}
+		at += n;
+	}
+	return 0;
+}
+
+// Encerra o processo que ficou parado depois de o programa sair.
+static void end_hosted(void)
+{
+	note("encerrar o programa", appletApplicationTerminate(&game));
+	eventWait(&game.StateChangedEvent, 5 * SECOND);
+	game_over();
+}
+
+#define FULL_ASK "game:\\abrir-cheio.txt"
+
+// false: não deu, e quem chamou abre do jeito comum, com a memória de um miniaplicativo.
+static bool start_full(const char *path)
+{
+	const u64 id = find_host();
+	if (!id) {
+		xsdk_log_write("casa: nenhum jogo instalado, sem memoria toda");
+		return false;
+	}
+	remove("game:\\fechou.txt");
+	FILE *f = fopen(FULL_ASK, "wb");
+	if (f)
+		fprintf(f, "%s\n\"%s\"\n", porte_caminho(path), porte_caminho(path));
+	if (!f || fclose(f) != 0 || !cheio_prepara(id)) {
+		remove(FULL_ASK);
+		cheio_desfaz();
+		return false;
+	}
+	nsTouchApplication(id);
+	AppletApplication next;
+	const Result r = appletCreateApplication(&next, id);
+	note("abrir com a memoria toda", r);
+	hosting = R_SUCCEEDED(r);
+	if (hosting && !start(&next, id, false))
+		hosting = false;
+	// o carregador apaga o pedido assim que entra; só então o desvio pode sair
+	struct stat st;
+	for (int i = 0; hosting && i < 200 && stat(FULL_ASK, &st) == 0; i++)
+		svcSleepThread(50000000);
+	const bool in = hosting && stat(FULL_ASK, &st) != 0;
+	cheio_desfaz();
+	remove(FULL_ASK);
+	xsdk_log_write("casa: programa %s", in ? "entrou com a memoria toda" : "nao entrou");
+	if (!in && hosting) {
+		// quem está rodando pode ser o próprio jogo: fecha antes de seguir
+		close_game();
+		return false;
+	}
+	if (in)
+		snprintf(hosted, sizeof hosted, "%s", path);
+	return in;
+}
+
 void casa_programa(const char *path)
 {
 	struct stat st;
 	if (stat(path, &st) != 0) {
 		xsdk_log_write("casa: nao achei %s", path);
 		porte_avisa("Este programa não está mais no cartão");
+		return;
+	}
+	if (playing && hosting && !strcmp(hosted, path)) {
+		go_to_game();
 		return;
 	}
 	if (playing) {
@@ -569,6 +656,9 @@ void casa_programa(const char *path)
 		asked_at = 0;
 		close_game();
 	}
+	xsdk_log_write("casa: abrir %s", path);
+	if (start_full(path))
+		return;
 	remove(ANSWER);
 	FILE *f = ensure_opener() ? fopen(ASK, "wb") : NULL;
 	if (f)
@@ -577,7 +667,6 @@ void casa_programa(const char *path)
 		porte_avisa("Não consegui gravar no cartão. Veja se há espaço");
 		return;
 	}
-	xsdk_log_write("casa: abrir %s", path);
 	const Result r = open_window(AppletId_LibraryAppletShop, 0x10000, NULL, 0, NULL, 0);
 	unsigned result = 0;
 	f = fopen(ANSWER, "rb");
@@ -603,7 +692,7 @@ static void launch_asked(void)
 	u64 id = 0;
 	appletApplicationGetApplicationId(&next, &id);
 	close_game();
-	start(&next, id);
+	start(&next, id, true);
 }
 
 static void pump(void)
@@ -611,6 +700,13 @@ static void pump(void)
 	hear();
 	if (playing && appletApplicationCheckFinished(&game))
 		game_over();
+	static u64 looked;
+	struct stat st;
+	if (hosting && playing && armGetSystemTick() - looked > armNsToTicks(SECOND / 2)) {
+		looked = armGetSystemTick();
+		if (stat("game:\\fechou.txt", &st) == 0)
+			end_hosted();
+	}
 	if (wants_next)
 		launch_asked();
 	if (wants_close) {
@@ -663,6 +759,7 @@ bool casa_energia(bool restart)
 void casa_partida(PadState *pad)
 {
 	note("regras de descanso", appletLoadAndApplyIdlePolicySettings());
+	cheio_limpa();
 	int tries = 0;
 	FILE *f = fopen(TRIES, "r");
 	if (f) {

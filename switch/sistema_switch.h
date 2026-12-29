@@ -25,9 +25,14 @@ void casa_controles(void);
 void casa_voltou_da_janela(void); // uma janela do sistema fechou: o que foi apertado nela não vale mais
 bool perfis_uid_escolhido(AccountUid *out); // perfis_switch.c: quem a pessoa escolheu para jogar
 bool casa_energia(bool restart);
+// cheio_switch.c: o desvio que dá a memória toda a um .nro
+bool cheio_prepara(u64 host);
+void cheio_desfaz(void);
+void cheio_limpa(void);
 // para as outras threads
 bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa
 bool casa_na_frente(void); // o jogo está na frente
+bool casa_hospedando(void); // um .nro aberto com a memória toda
 bool casa_janela(void);    // um homebrew ou outra janela por cima da dash
 void casa_pede_home(void);
 void casa_pede_fim(void);  // fecha o jogo
