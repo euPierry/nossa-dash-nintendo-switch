@@ -161,10 +161,10 @@ typedef struct {
 } Record;
 
 // Põe o título na lista do console: todas as partes dele que estão no cartão e na memória.
-static bool push_record(u64 app)
+bool instala_registro(u64 app)
 {
-	static Record records[64];
-	static NcmContentMetaKey keys[32];
+	static Record records[512];
+	static NcmContentMetaKey keys[256];
 	int n = 0;
 	static const NcmStorageId places[] = { NcmStorageId_SdCard, NcmStorageId_BuiltInUser };
 	for (int p = 0; p < 2; p++) {
@@ -172,8 +172,8 @@ static bool push_record(u64 app)
 		if (R_FAILED(ncmOpenContentMetaDatabase(&db, places[p])))
 			continue;
 		s32 total = 0, got = 0;
-		if (R_SUCCEEDED(ncmContentMetaDatabaseList(&db, &total, &got, keys, 32, NcmContentMetaType_Unknown, app, 0, UINT64_MAX, NcmContentInstallType_Full)))
-			for (int i = 0; i < got && n < 64; i++)
+		if (R_SUCCEEDED(ncmContentMetaDatabaseList(&db, &total, &got, keys, 256, NcmContentMetaType_Unknown, app, 0, UINT64_MAX, NcmContentInstallType_Full)))
+			for (int i = 0; i < got && n < 512; i++)
 				records[n++] = (Record){ .key = keys[i], .storage_id = (u8)places[p] };
 		ncmContentMetaDatabaseClose(&db);
 	}
@@ -253,7 +253,7 @@ static const char *install_title(Job *j, const NspFile *files, int count, const 
 	j->added_count = 0; // a partir daqui o banco aponta para eles
 	// de quem é: o próprio aplicativo, ou o que a atualização e o extra dizem na ficha
 	const u64 app = type == NcmContentMetaType_Application ? title : le64(c + CNMT_HEADER);
-	return push_record(app) ? NULL : "Gravou, mas não entrou na lista de jogos. Tente instalar de novo";
+	return instala_registro(app) ? NULL : "Gravou, mas não entrou na lista de jogos. Tente instalar de novo";
 }
 
 static const char *install(Job *j)
@@ -321,6 +321,11 @@ static void *run(void *unused)
 bool porte_arquivo_grande(const char *path, long long size)
 {
 	return R_SUCCEEDED(fsdevCreateFile(porte_caminho(path), (size_t)size, FsCreateOption_BigFile));
+}
+
+bool instala_ocupada(void)
+{
+	return busy;
 }
 
 bool instala_comecar(const char *path)

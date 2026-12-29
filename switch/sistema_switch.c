@@ -451,7 +451,7 @@ static bool open_titles(NacpStruct *nacp)
 	return ok;
 }
 
-static bool title_of(NacpStruct *nacp, char out[64])
+bool title_of(NacpStruct *nacp, char out[64])
 {
 	if (!open_titles(nacp))
 		return false;

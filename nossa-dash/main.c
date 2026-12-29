@@ -1162,6 +1162,9 @@ enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_APPS, TAB_THEMES, TAB_MINE, SHOP_T
 #include "shop.inc"
 
 #include "arquivos.inc"
+#ifdef NOSSA_SWITCH
+#include "jogos.inc"
+#endif
 
 static void edit_choice(int item)
 {
@@ -1282,7 +1285,11 @@ static void who_frame(void)
 
 static void input_panel(uint16_t pressed, int dy)
 {
-	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : view == ACTIONS ? ACT_ITEMS : POWER_ITEMS;
+	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : view == ACTIONS ? ACT_ITEMS :
+#ifdef NOSSA_SWITCH
+		view == GAME_ACTIONS ? GAME_ITEMS :
+#endif
+		POWER_ITEMS;
 	if (dy) {
 		menu_sel = (menu_sel + dy + n) % n;
 		confirm = -1;
@@ -1296,6 +1303,10 @@ static void input_panel(uint16_t pressed, int dy)
 		return;
 	if (view == ACTIONS) {
 		file_choice();
+#ifdef NOSSA_SWITCH
+	} else if (view == GAME_ACTIONS) {
+		game_choice();
+#endif
 	} else if (view == MENU) {
 		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
@@ -1803,6 +1814,11 @@ static void act(const Row *r)
 	case DO_PAIR:
 		porte_controles();
 		break;
+#ifdef NOSSA_SWITCH
+	case DO_INSTALLED:
+		jogos_open();
+		break;
+#endif
 	case DO_FILES:
 		pick = 0;
 		browse("");
@@ -2386,6 +2402,10 @@ static void input(uint16_t pressed)
 		input_settings(pressed, dx, dy);
 	else if (view == FILES)
 		input_files(pressed, dx, dy);
+#ifdef NOSSA_SWITCH
+	else if (view == INSTALLED)
+		input_installed(pressed, dx, dy);
+#endif
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
 	else if (view == SHOP)
@@ -2450,6 +2470,10 @@ static void draw(void)
 		draw_community();
 	else if (back == FILES)
 		draw_files();
+#ifdef NOSSA_SWITCH
+	else if (back == INSTALLED)
+		draw_installed();
+#endif
 	else if (back == SHOP)
 		draw_shop();
 	else if (back == SETTINGS)
@@ -2464,6 +2488,12 @@ static void draw(void)
 		static const char *const names[ACT_ITEMS] = { "Copiar", "Recortar", "Colar aqui", "Nova pasta", "Renomear", "Apagar", "Cancelar" };
 		static const UiIcon icons[ACT_ITEMS] = { ICON_FILE, ICON_FILE_GEAR, ICON_DOWNLOAD, ICON_FOLDER, ICON_KEYBOARD, ICON_CLOSE, ICON_CLOSE };
 		draw_panel(acting[0] ? strrchr(acting, '\\') + 1 : "Arquivos", names, icons, ACT_ITEMS);
+#ifdef NOSSA_SWITCH
+	} else if (view == GAME_ACTIONS) {
+		static const char *const names[GAME_ITEMS] = { "Apagar atualização e extras", "Apagar o jogo", "Cancelar" };
+		static const UiIcon icons[GAME_ITEMS] = { ICON_FILE_GEAR, ICON_CLOSE, ICON_CLOSE };
+		draw_panel(acting_game.name, names, icons, GAME_ITEMS);
+#endif
 	} else if (view == MENU) {
 		draw_panel("Nossa Dash", menu_items, menu_icons, MENU_ITEMS);
 	} else if (view == POWER) {
@@ -2674,6 +2704,9 @@ int main(void)
 			relist(false);
 		check_details();
 		file_check();
+#ifdef NOSSA_SWITCH
+		jogo_check();
+#endif
 
 		const char *run = ftp_run_wanted();
 		if (run) {

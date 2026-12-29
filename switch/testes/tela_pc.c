@@ -344,6 +344,23 @@ bool system_battery(int *percent, bool *charging)
 	return true;
 }
 
+// jogos inventados, para a tela de Jogos instalados
+#include "../gestor.h"
+int gestor_listar(GestorJogo *out, int max)
+{
+	static const GestorJogo fake[] = {
+		{ .id = 1, .name = "Lua de Papel", .version = "1.2.1", .size = 18ull << 30, .update = true, .files = true, .extras = 2 },
+		{ .id = 2, .name = "Corrida Neon", .version = "1.0.0", .size = 5ull << 30, .files = true, .sd = true },
+		{ .id = 3, .name = "Vale das Raposas", .version = "1.0.3", .size = 700ull << 20, .card = true, .files = true, .update = true },
+		{ .id = 4, .name = "Jogo 0000000000000004" },
+	};
+	const int n = max < 4 ? max : 4;
+	for (int i = 0; i < n; i++)
+		out[i] = fake[i];
+	return n;
+}
+const char *gestor_apagar(uint64_t id) { (void)id; return NULL; }
+const char *gestor_apagar_extras(uint64_t id) { (void)id; return NULL; }
 bool instala_comecar(const char *path) { (void)path; return false; }
 const char *instala_aviso(void) { return 0; }
 void porte_avisa(const char *text) { (void)text; }
