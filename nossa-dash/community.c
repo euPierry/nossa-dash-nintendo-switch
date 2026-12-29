@@ -11,8 +11,8 @@
 #include "work.h"
 #include "xsdk/log.h"
 
-#define ADDRESS "https://raw.githubusercontent.com/euPierry/nossa-dash-xbox360/main/comunidade.txt"
-#define SAVED "game:\\comunidade.txt"
+#define ADDRESS "https://raw.githubusercontent.com/euPierry/nossa-dash-nintendo-switch/main/comunidade.txt"
+#define SAVED "game:\\comunidade-switch.txt"
 
 enum { MAX_BYTES = 64 * 1024, STACK_BYTES = 256 * 1024 };
 
@@ -26,6 +26,12 @@ typedef struct {
 static List now, next;
 static volatile bool busy, ready, fresh, fresh_next;
 static bool read_once;
+
+// A lista que vem com a dash, para quando a da internet ainda não chegou.
+static const char own_list[] = {
+#embed "../comunidade.txt"
+	, 0
+};
 
 static void defaults(List *l)
 {
@@ -141,6 +147,8 @@ void community_load(void)
 		defaults(&now);
 		size_t size;
 		char *text = read_file(SAVED, &size);
+		if (!text)
+			text = strdup(own_list);
 		if (text) {
 			parse(text, &now);
 			free(text);

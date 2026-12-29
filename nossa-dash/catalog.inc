@@ -17,7 +17,7 @@ static void arrange_catalog(void)
 {
 	top_count = rank_items(tops);
 	top_sel = top_sel < top_count ? top_sel : 0;
-	static const Pile all[] = { { .name = "Favoritos", .tab = FAVORITES }, { .name = "HD do Xbox", .tab = ON_DISK }, { .name = "Pendrive", .tab = ON_STICK },
+	static const Pile all[] = { { .name = "Favoritos", .tab = FAVORITES },
 		{ .name = "Recentes", .tab = RECENTS }, { .name = "Jogos", .tab = ALL_GAMES }, { .name = "Programas", .tab = PROGRAMS } };
 	pile_count = 0;
 	// cabem quatro: a última vaga é dos programas, que não aparecem em mais nenhum lugar do início
@@ -189,7 +189,7 @@ static float info_line(int n, float x, float y)
 	x += ui_text(x, y, UI_TINY, 0xFFDCDEDF, 0, upper(line, sizeof line, played(n))) + 24;
 	const int d = drive_of(items[n].path);
 	x += ui_text(x, y, UI_TINY, 0xFFDCDEDF, 0,
-		upper(line, sizeof line, !strncmp(items[n].path, "dvd:", 4) ? "Leitor de disco" : d >= 0 ? drives[d].label : "HD do Xbox")) + 24;
+		upper(line, sizeof line, d >= 0 ? drives[d].label : "Cartão SD")) + 24;
 	if (find(favs, fav_count, items[n].path) >= 0) {
 		ui_icon(ICON_STAR_FULL, x, y, 18, 0xFFFFC83D);
 		x += 25 + ui_text(x + 25, y, UI_TINY, 0xFFDCDEDF, 0, "FAVORITO");
@@ -420,7 +420,7 @@ static void library_catalog(void)
 			ui_icon(ICON_STAR_FULL, end + 10, cy + 263, 18, 0xFFFFC83D);
 		ui_icon(ICON_DATABASE, cx + 18, cy + 290, 18, 0xFFDCDEDF);
 		ui_text(cx + 45, cy + 291, UI_TINY, 0xFFDCDEDF, 0,
-			upper(line, sizeof line, !strncmp(items[n].path, "dvd:", 4) ? "Leitor de disco" : d >= 0 ? drives[d].label : "HD do Xbox"));
+			upper(line, sizeof line, d >= 0 ? drives[d].label : "Cartão SD"));
 		ui_circle(cx + w - 40, cy + h - 40, 44, WHITE);
 		ui_icon(ICON_PLAY, cx + w - 50, cy + h - 51, 22, 0xFF0A0F14);
 	}

@@ -392,7 +392,7 @@ static int install(void)
 {
 	uint8_t *data = malloc(file_size);
 	if (!data)
-		return fail("Faltou memória. Reinicie o Xbox e tente de novo.");
+		return fail("Faltou memória. Reinicie o Switch e tente de novo.");
 	const int n = fetch(file_name, data, file_size);
 	char hash[65] = "";
 	if (n == (int)file_size)
@@ -416,7 +416,7 @@ static int install(void)
 	free(back);
 	if (strcasecmp(hash, file_hash)) {
 		remove(FRESH);
-		return fail("Não consegui gravar no HD. Veja se há espaço. Nada foi trocado.");
+		return fail("Não consegui gravar no cartão. Veja se há espaço. Nada foi trocado.");
 	}
 	// a versão de agora fica guardada antes da troca, que é um passo só
 	size = 0;
@@ -460,7 +460,7 @@ static void start(bool installing)
 	if (pthread_create(&thread, &attr, work, installing ? (void *)1 : NULL) == 0)
 		pthread_detach(thread);
 	else
-		state = fail("Faltou memória. Reinicie o Xbox e tente de novo.");
+		state = fail("Faltou memória. Reinicie o Switch e tente de novo.");
 	pthread_attr_destroy(&attr);
 }
 

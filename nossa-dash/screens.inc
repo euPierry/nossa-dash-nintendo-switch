@@ -190,8 +190,15 @@ static const uint32_t art_low[] = { 0xFF141D29, 0xFF1A1429, 0xFF12231A, 0xFF291A
 static UiIcon item_icon(int n)
 {
 	const char *p = items[n].path;
-	return !strncmp(p, "dvd:", 4) ? ICON_DISC : items[n].game ? ICON_PAD : strstr(p, "XeXMenu") ? ICON_FOLDER : strstr(p, "Nexus") ? ICON_DESKTOP
-		: strstr(p, "Moon") ? ICON_PAD : ICON_APPS;
+	static const struct {
+		const char *part;
+		UiIcon icon;
+	} known[] = { { "sphaira", ICON_FOLDER }, { "NX-Shell", ICON_FOLDER }, { "Goldleaf", ICON_FOLDER }, { "ftpd", ICON_WIFI }, { "appstore", ICON_BAG },
+		{ "Moonlight", ICON_DESKTOP }, { "JKSV", ICON_DATABASE }, { "nxdt", ICON_DOWNLOAD }, { "daybreak", ICON_REFRESH }, { "Themes", ICON_PALETTE } };
+	for (size_t i = 0; i < sizeof known / sizeof *known && !items[n].game; i++)
+		if (strcasestr(p, known[i].part))
+			return known[i].icon;
+	return items[n].game ? ICON_PAD : ICON_APPS;
 }
 
 // preenche a área com a imagem, cortando a sobra; das caixas do Xbox 360 some primeiro a faixa de cima
@@ -321,7 +328,7 @@ static const char *played(int n)
 static const char *place(int n)
 {
 	const int d = drive_of(items[n].path);
-	return !strncmp(items[n].path, "dvd:", 4) ? "No leitor de disco" : d >= 0 ? drives[d].where : "No HD";
+	return d >= 0 ? drives[d].where : "No cartão SD";
 }
 
 static int tab_count(int t)
@@ -339,21 +346,21 @@ static int tab_count(int t)
 enum { Z_GAMES, Z_KEYS, Z_PLAY, Z_DOORS, Z_TOP, Z_PILES };
 // as páginas do início nos estilos PAGED; nos outros é sempre a primeira
 enum { AT_START, AT_SHOP, AT_COMMUNITY, AT_SYSTEM, HOME_PAGES };
-enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GO_WHO, GO_COMMUNITY, GO_SHOP, GO_PROGRAMS, GOES };
-static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar disco", "Arquivos", "Rede", "Controles",
+enum { GO_HOME, GO_LIBRARY, GO_FAVORITES, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_SETTINGS, GO_POWER, GO_WHO, GO_COMMUNITY, GO_SHOP, GO_PROGRAMS, GOES };
+static const char *const go_names[GOES] = { "Início", "Biblioteca", "Favoritos", "Copiar cartucho", "Arquivos", "Rede", "Controles",
 	"Configurações", "Energia", "Perfil", "Comunidade", "Loja", "Programas" };
-static const UiIcon go_icons[GOES] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DISC, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR,
+static const UiIcon go_icons[GOES] = { ICON_HOME, ICON_GRID, ICON_STAR, ICON_DOWNLOAD, ICON_FOLDER, ICON_WIFI, ICON_PAD, ICON_GEAR,
 	ICON_POWER, ICON_USER, ICON_USERS, ICON_BAG, ICON_APPS };
 enum { MAX_KEYS = 12 };
 
 // Os atalhos de cada estilo. Todos levam a tudo; o que falta aqui já está noutro lugar da mesma tela.
 static const uint8_t *keys(int *n)
 {
-	static const uint8_t tahoe[] = { GO_HOME, GO_LIBRARY, GO_SHOP, GO_COMMUNITY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
-	static const uint8_t ps5[] = { GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
-	static const uint8_t series[] = { GO_LIBRARY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
-	static const uint8_t two[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_FAVORITES, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
-	static const uint8_t bar[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_PROGRAMS, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t tahoe[] = { GO_HOME, GO_LIBRARY, GO_SHOP, GO_COMMUNITY, GO_PROGRAMS, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t ps5[] = { GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t series[] = { GO_LIBRARY, GO_PROGRAMS, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t two[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_FAVORITES, GO_PROGRAMS, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+	static const uint8_t bar[] = { GO_SHOP, GO_COMMUNITY, GO_LIBRARY, GO_PROGRAMS, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 	switch (STYLE) {
 	case STYLE_TAHOE:
 		*n = sizeof tahoe;
@@ -414,8 +421,7 @@ static const struct {
 	const char *name;
 	int tab;
 	UiIcon icon;
-} lists[] = { { "Todos", ALL_GAMES, ICON_PAD }, { "Recentes", RECENTS, ICON_CLOCK }, { "Favoritos", FAVORITES, ICON_STAR }, { "Mais abertos", RANKED, ICON_ACTIVITY },
-	{ "HD do Xbox", ON_DISK, ICON_DATABASE }, { "Pendrive", ON_STICK, ICON_FOLDER } };
+} lists[] = { { "Todos", ALL_GAMES, ICON_PAD }, { "Recentes", RECENTS, ICON_CLOCK }, { "Favoritos", FAVORITES, ICON_STAR }, { "Mais abertos", RANKED, ICON_ACTIVITY } };
 enum { LISTS = sizeof lists / sizeof lists[0] };
 static bool on_lists; // o foco está nelas, e não nos jogos
 // no Tahoe e no Xbox Series elas ficam ao lado da grade; nos outros, em cima
@@ -477,7 +483,7 @@ static float list_row(const ListLook *l, float x, float y)
 static void nothing_here(float cx, float y)
 {
 	centered(cx, y, UI_HEAD, TEXT, 0, "Nada por aqui ainda");
-	centered(cx, y + 40, UI_BODY, DIM, 0, "Copie os jogos para Hdd1\\Games, cada um na sua pasta, e aperte Y.");
+	centered(cx, y + 40, UI_BODY, DIM, 0, "Os jogos instalados no console aparecem aqui.");
 }
 
 // ---- Tahoe ----
@@ -592,12 +598,12 @@ static void home_tahoe(void)
 	ui_glass(828, 247, 396, 153, 28);
 	ui_round(850, 267, 46, 46, 13, 0xFF6FD9FF, 0xFF1B9FE6);
 	ui_icon(ICON_DATABASE, 859, 276, 28, WHITE);
-	ui_text(910, 268, UI_BOLD, INK, 0, "HD do Xbox");
+	ui_text(910, 268, UI_BOLD, INK, 0, "Cartão SD");
 	const float total = s->disk_total_gb > 0 ? s->disk_total_gb : 1, used = s->disk_free_gb >= 0 ? 1 - s->disk_free_gb / total : 0;
 	if (s->disk_free_gb >= 0)
 		snprintf(line, sizeof line, "%.0f GB livres de %.0f GB", s->disk_free_gb, total);
 	else
-		snprintf(line, sizeof line, "Sem leitura do HD");
+		snprintf(line, sizeof line, "Sem leitura do cartão");
 	ui_text(910, 292, UI_SMALL, DIM, 0, line);
 	ui_round(850, 348, 352, 14, 7, 0x2A102438, 0x2A102438);
 	ui_round(850, 348, 14 + 338 * used, 14, 7, 0xFF2F95FF, 0xFF0A6CF0);
@@ -899,7 +905,7 @@ static void home_xbox(void)
 static void home_switch(void)
 {
 	static const uint32_t colours[GOES] = { [GO_SHOP] = 0xFFE60012, [GO_COMMUNITY] = 0xFF1E88E5, [GO_LIBRARY] = 0xFFD8480A, [GO_FAVORITES] = 0xFFF5A300,
-		[GO_PROGRAMS] = 0xFF0E9A88, [GO_DISC] = 0xFF7A4FE0, [GO_FILES] = 0xFF1E88E5, [GO_NET] = 0xFF1FA85A, [GO_PADS] = 0xFF00A5C8, [GO_WHO] = 0xFFD6428A,
+		[GO_PROGRAMS] = 0xFF0E9A88, [GO_CARD] = 0xFF7A4FE0, [GO_FILES] = 0xFF1E88E5, [GO_NET] = 0xFF1FA85A, [GO_PADS] = 0xFF00A5C8, [GO_WHO] = 0xFFD6428A,
 		[GO_SETTINGS] = 0xFF6D7075, [GO_POWER] = 0xFF6D7075 };
 	ui_rect(0, 0, 1280, 720, BG);
 	avatar(56, 32, 54, 27);

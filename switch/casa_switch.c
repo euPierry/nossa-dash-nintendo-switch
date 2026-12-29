@@ -319,17 +319,19 @@ void casa_jogo(u64 id)
 }
 
 // Uma janela do sistema que não recebe nada além do começo de sempre.
-static Result open_window(AppletId which, const void *data, size_t size)
+static Result open_window(AppletId which, u32 version, const void *data, size_t size, const void *more, size_t more_size)
 {
 	AppletHolder window;
 	Result r = appletCreateLibraryApplet(&window, which, LibAppletMode_AllForeground);
 	if (R_FAILED(r))
 		return r;
 	LibAppletArgs args;
-	libappletArgsCreate(&args, 0x10000);
+	libappletArgsCreate(&args, version);
 	r = libappletArgsPush(&args, &window);
 	if (R_SUCCEEDED(r) && size)
 		r = libappletPushInData(&window, data, size);
+	if (R_SUCCEEDED(r) && more_size)
+		r = libappletPushInData(&window, more, more_size);
 	if (R_SUCCEEDED(r)) {
 		window_open = true;
 		run_window(&window);
@@ -337,6 +339,24 @@ static Result open_window(AppletId which, const void *data, size_t size)
 	}
 	appletHolderClose(&window);
 	return r;
+}
+
+// Parear e pôr os controles em ordem, como nas configurações do menu original.
+void casa_controles(void)
+{
+	HidLaControllerSupportArg arg;
+	hidLaCreateControllerSupportArg(&arg);
+	HidLaControllerSupportArgV3 old = { .hdr = arg.hdr };
+	const bool newer = hosversionAtLeast(8, 0, 0);
+	arg.hdr.player_count_max = newer ? 8 : 4;
+	HidLaControllerSupportArgPrivate about = { .private_size = sizeof about, .arg_size = newer ? sizeof arg : sizeof old, .flag0 = 1, .flag1 = 1,
+		.mode = HidLaControllerSupportMode_ShowControllerSupport };
+	hidGetSupportedNpadStyleSet(&about.npad_style_set);
+	HidNpadJoyHoldType hold = HidNpadJoyHoldType_Vertical;
+	hidGetNpadJoyHoldType(&hold);
+	about.npad_joy_hold_type = hold;
+	const u32 version = hosversionAtLeast(11, 0, 0) ? 8 : newer ? 7 : hosversionAtLeast(6, 0, 0) ? 5 : hosversionAtLeast(3, 0, 0) ? 4 : 3;
+	note("controles", open_window(AppletId_LibraryAppletController, version, &about, sizeof about, newer ? (const void *)&arg : &old, about.arg_size));
 }
 
 // ---- um .nro direto ----
@@ -405,6 +425,7 @@ void casa_programa(const char *path)
 {
 	struct stat st;
 	if (stat(path, &st) != 0) {
+		xsdk_log_write("casa: nao achei %s", path);
 		porte_avisa("Este programa não está mais no cartão");
 		return;
 	}
@@ -429,7 +450,7 @@ void casa_programa(const char *path)
 		return;
 	}
 	xsdk_log_write("casa: abrir %s", path);
-	const Result r = open_window(AppletId_LibraryAppletShop, NULL, 0);
+	const Result r = open_window(AppletId_LibraryAppletShop, 0x10000, NULL, 0, NULL, 0);
 	unsigned result = 0;
 	f = fopen(ANSWER, "rb");
 	const bool answered = f && fscanf(f, "%x", &result) == 1;

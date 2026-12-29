@@ -1,0 +1,35 @@
+# Lista da aba Comunidade da Nossa Dash do Switch.
+# Vai dentro da dash. Quando o projeto for público, a dash também busca este arquivo na internet: mudou aqui, muda em todos os consoles.
+#
+# Cada servidor ou grupo é um bloco que começa com [servidor]. Campos (todos opcionais, menos nome):
+#   nome       como aparece na lista
+#   tipo       uma palavra ou duas
+#   descricao  uma frase ou duas
+#   jogos      quais jogos dá para jogar
+#   site       endereço para abrir no celular ou no PC
+#   discord    convite do Discord
+
+[chat]
+rede irc.libera.chat
+porta 6697
+canal #nossadash
+
+[servidor]
+nome XLink Kai
+tipo Rede local pela internet
+descricao Junta consoles de várias casas como se estivessem na mesma rede. Roda num PC ou Raspberry Pi ligado na mesma rede do Switch.
+jogos Jogos com modo LAN. Com o ldn_mitm, também os de jogo local sem fio
+site teamxlink.co.uk
+
+[servidor]
+nome switch-lan-play
+tipo Rede local pela internet
+descricao Liga o Switch a um servidor de rede local pela internet. Roda num PC na mesma rede do console.
+jogos Jogos com modo LAN. Com o ldn_mitm, também os de jogo local sem fio
+site github.com/spacemeowx2/switch-lan-play
+
+[servidor]
+nome ldn_mitm
+tipo Programa da Loja
+descricao Faz o jogo local sem fio passar pela rede de casa, para usar com o XLink Kai ou o switch-lan-play. Está na Loja, na aba Programas.
+site github.com/spacemeowx2/ldn_mitm

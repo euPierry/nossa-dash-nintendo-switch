@@ -426,7 +426,7 @@ static bool place(const Look *l)
 	mine.count += !update;
 	if (!save_mine()) {
 		mine = before;
-		snprintf(error_text, sizeof error_text, "Não consegui gravar no HD. Veja se há espaço");
+		snprintf(error_text, sizeof error_text, "Não consegui gravar no cartão. Veja se há espaço");
 		return false;
 	}
 	if (update) {

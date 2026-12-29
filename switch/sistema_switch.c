@@ -582,6 +582,17 @@ static void programs(PorteAchou found, const char *folder, bool deeper)
 	closedir(d);
 }
 
+void porte_controles(void)
+{
+	if (casa_ativa()) {
+		casa_controles();
+		return;
+	}
+	HidLaControllerSupportArg arg;
+	hidLaCreateControllerSupportArg(&arg);
+	hidLaShowControllerSupportForSystem(NULL, &arg, true);
+}
+
 void porte_jogos(PorteAchou found)
 {
 	installed(found);

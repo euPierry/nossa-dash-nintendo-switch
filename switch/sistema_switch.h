@@ -21,6 +21,7 @@ void casa_partida(PadState *pad);
 void casa_quadro(void);
 void casa_jogo(u64 id);
 void casa_programa(const char *path); // um .nro, direto
+void casa_controles(void);
 bool casa_energia(bool restart);
 // para as outras threads
 bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa

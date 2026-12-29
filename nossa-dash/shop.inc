@@ -684,7 +684,7 @@ static void shop_side(float bottom)
 	int mine[SHOP_MAX];
 	const int n = shop_mine(mine), at = place_of(mine, n, shop_sel);
 	shop_panel(l->x, l->y, l->side, h);
-	ui_text(l->x + 18, l->y + 17, UI_BOLD, ink, 0, "Já no seu Xbox");
+	ui_text(l->x + 18, l->y + 17, UI_BOLD, ink, 0, "Já no seu Switch");
 	const float top = l->y + 50, step = 74, room = h - 58, most = n * step > room ? n * step - room : 0;
 	float want = scroll;
 	if (at >= 0) {
@@ -694,7 +694,7 @@ static void shop_side(float bottom)
 	want = want > most ? most : want < 0 ? 0 : want;
 	scroll += (want - scroll) * 0.3f;
 	if (!n)
-		short_lines(l->x + 18, top + 25, UI_BODY, 1, soft, l->side - 30, 23, 3, ports_looked() ? "O que você baixar aparece aqui." : "Olhando o HD...");
+		short_lines(l->x + 18, top + 25, UI_BODY, 1, soft, l->side - 30, 23, 3, ports_looked() ? "O que você baixar aparece aqui." : "Olhando o cartão...");
 	ui_clip(l->x, top, l->side, room + 2);
 	for (int k = 0; k < n; k++) {
 		const int i = mine[k];
@@ -726,7 +726,7 @@ static void shop_side(float bottom)
 	const bool known = ports_space(&free_gb, &total_gb);
 	char line[32];
 	snprintf(line, sizeof line, known ? "%.0f GB livres" : "...", free_gb);
-	ui_text(l->x + 18, y + 16, UI_SMALLB, ink, 0, l->side < 220 ? "HD" : "HD do Xbox");
+	ui_text(l->x + 18, y + 16, UI_SMALLB, ink, 0, l->side < 220 ? "SD" : "Cartão SD");
 	right_text(l->x + l->side - 18, y + 16, UI_SMALL, ink, line);
 	const float bar = l->side - 36, used = known ? (total_gb - free_gb) / total_gb : 0;
 	ui_round(l->x + 18, y + 50, bar, 8, 4, fade(ink, 0.28f), fade(ink, 0.28f));
@@ -1165,7 +1165,7 @@ static void draw_shop(void)
 
 // ---- para as outras telas ----
 
-// Os primeiros da lista que ainda não estão no Xbox, para mostrar fora da loja. Devolve quantos.
+// Os primeiros da lista que ainda não estão no console, para mostrar fora da loja. Devolve quantos.
 static int shop_picks(int *out, int max)
 {
 	ports_start();

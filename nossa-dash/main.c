@@ -772,7 +772,7 @@ static void filter(int list)
 			shown[shown_count++] = i;
 }
 
-// ---- explorador de arquivos (só navega e abre .xex) ----
+// ---- explorador de arquivos (só navega e abre .nro) ----
 typedef struct {
 	char name[64];
 	bool folder;
@@ -868,29 +868,10 @@ static void browse_open(void)
 			snprintf(picked, sizeof picked, "%.255s", next);
 		return;
 	}
-	// o exploit não se abre por aqui
-	if (dot && !strcasecmp(dot, ".xex") && !strstr(cwd, "BadUpdatePayload") && strlen(next) < 256)
+	if (dot && !strcasecmp(dot, ".nro") && strlen(next) < 256)
 		launch(next);
 }
 
-static void toggle_folder(void)
-{
-	if (pick || !cwd[0] || !file_count || !files[file_sel].folder)
-		return;
-	char path[330];
-	snprintf(path, sizeof path, "%s%s", cwd, files[file_sel].name);
-	if (strlen(path) > 255)
-		return;
-	const int i = find(folders, folder_count, path);
-	if (i >= 0)
-		memmove(folders[i], folders[i + 1], (size_t)(--folder_count - i) * 256);
-	else if (folder_count < MAX_FOLDERS)
-		snprintf(folders[folder_count++], 256, "%.255s", path);
-	save_data();
-	scan_wanted = true;
-}
-
-#include "controls.inc"
 #include "screens.inc"
 #include "settings.inc"
 #include "people.inc"
@@ -996,6 +977,29 @@ static void open_shop(int from);
 static void input_home(uint16_t pressed, int dx, int dy);
 
 
+// Os homebrews que fazem aqui o que os programas do Xbox faziam lá. Sem o arquivo no cartão, abre a página dele na Loja.
+enum { TOOL_CARD, TOOL_FILES, TOOL_LAN };
+static void open_shop_at(int pick);
+static void open_tool(int which)
+{
+	static const struct {
+		const char *id, *path;
+	} tools[] = { { "gcdumptool", "hdd:\\switch\\nxdt_rw_poc\\nxdt_rw_poc.nro" }, { "sphaira", "hdd:\\switch\\sphaira\\sphaira.nro" },
+		{ "ldn_mitm", "hdd:\\switch\\ldnmitm_config\\ldnmitm_config.nro" } };
+	if (view == MENU)
+		view = under;
+	if (exists(tools[which].path)) {
+		launch(tools[which].path);
+		return;
+	}
+	ports_start();
+	int at = ports_count() - 1;
+	while (at >= 0 && strcmp(port_at(at)->id, tools[which].id))
+		at--;
+	open_shop_at(at);
+	toast(at >= 0 ? "Este programa ainda não está no cartão. Aperte A para baixar" : "Este programa não está no cartão. Procure ele na Loja");
+}
+
 static void go(int target)
 {
 	pick = 0;
@@ -1013,9 +1017,9 @@ static void go(int target)
 		on_lists = false;
 		view = LIBRARY;
 		break;
-	case GO_DISC:
-		view = DISC;
-		break;
+	case GO_CARD:
+		open_tool(TOOL_CARD);
+		return;
 	case GO_FILES:
 		browse("");
 		view = FILES;
@@ -1251,7 +1255,7 @@ static void input_panel(uint16_t pressed, int dy)
 	if (!(pressed & INPUT_GAMEPAD_A))
 		return;
 	if (view == MENU) {
-		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_DISC, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
+		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
 		go(targets[menu_sel]);
 	} else if (view == PERSON) {
 		view = under;
@@ -1284,7 +1288,7 @@ static void input_panel(uint16_t pressed, int dy)
 			if (strncmp(items[item].path, "dvd:", 4))
 				open_panel(EDIT);
 			else
-				toast("Copie o jogo para o HD para poder editar");
+				toast("Este item não pode ser editado");
 		} else if (menu_sel == 3 && hidden_count < MAX_ITEMS) {
 			// sai da lista na hora; a procura confirma depois
 			snprintf(hidden[hidden_count++], 256, "%s", items[item].path);
@@ -1690,12 +1694,6 @@ static void act(const Row *r)
 		toggle_profile(r->arg);
 		save_data();
 		break;
-	case DO_FOLDERS:
-		pick = 0;
-		message = "";
-		browse("");
-		view = FILES;
-		break;
 	case DO_RESCAN:
 		scan_wanted = true;
 		covers_retry();
@@ -1717,16 +1715,9 @@ static void act(const Row *r)
 		go_quiet();
 		system_power(false);
 		break;
-	case DO_XEXMENU: {
-		const char *found_path = NULL;
-		for (int i = 0; i < count; i++)
-			if (strstr(items[i].path, "XeXMenu") || !strcasecmp(items[i].name, "XeX Menu"))
-				found_path = items[i].path;
-		if (found_path)
-			launch(found_path);
-		message = found_path ? "O XeXMenu não abriu." : "O XeXMenu não está no HD.";
+	case DO_SPHAIRA:
+		open_tool(TOOL_FILES);
 		break;
-	}
 	case DO_SETUP:
 		setup = true;
 		setup_step = SETUP_WELCOME;
@@ -1744,25 +1735,19 @@ static void act(const Row *r)
 		ftp_set_enabled(ftp_allowed);
 		save_data();
 		break;
-	case DO_SCAN:
-		if (link_status.scanning)
-			link_stop_scan();
-		else
-			link_scan();
-		break;
-	case DO_DEVICE:
-		if (link_status.devices[r->arg].connected)
-			link_disconnect();
-		else
-			link_connect(link_status.devices[r->arg].mac);
+	case DO_PAIR:
+		porte_controles();
 		break;
 	case DO_FILES:
 		pick = 0;
 		browse("");
 		view = FILES;
 		break;
-	case DO_DISC:
-		view = DISC;
+	case DO_CARD:
+		open_tool(TOOL_CARD);
+		break;
+	case DO_LAN:
+		open_tool(TOOL_LAN);
 		break;
 	}
 }
@@ -1772,8 +1757,6 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 	if (!in_rows) {
 		const int next = section + dy;
 		if (dy && next >= 0 && next < SECTIONS) {
-			if (section == SEC_PADS)
-				link_leave();
 			section = next;
 			row_sel = 0;
 			message = "";
@@ -1782,8 +1765,6 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 			in_rows = true;
 			row_sel = section == SEC_LOOK ? look_row() : 0;
 		} else if (pressed & INPUT_GAMEPAD_B) {
-			if (section == SEC_PADS)
-				link_leave();
 			view = under;
 		}
 		return;
@@ -1809,8 +1790,6 @@ static void input_settings(uint16_t pressed, int dx, int dy)
 		confirm = -1;
 		return;
 	}
-	if ((pressed & INPUT_GAMEPAD_Y) && r->action == DO_DEVICE)
-		link_forget(link_status.devices[r->arg].mac);
 	if (pressed & INPUT_GAMEPAD_A)
 		act(r);
 }
@@ -1831,8 +1810,6 @@ static void input_files(uint16_t pressed, int dx, int dy)
 		view = under;
 		return;
 	}
-	if (pressed & INPUT_GAMEPAD_X)
-		toggle_folder();
 	if (pressed & INPUT_GAMEPAD_B) {
 		if (cwd[0]) {
 			browse_up();
@@ -1916,7 +1893,7 @@ static void input_details(uint16_t pressed, int dx, int dy)
 		open_panel(OPTIONS);
 		confirm = -1;
 	} else if (!strncmp(items[item].path, "dvd:", 4)) {
-		toast("Copie o jogo para o HD para poder editar");
+		toast("Este item não pode ser editado");
 	} else {
 		// as três primeiras opções de Editar são o nome, a capa e o fundo
 		menu_sel = detail_sel - DETAIL_NAME;
@@ -2264,8 +2241,6 @@ static void home_button(void)
 {
 	if (notice || setup || trying || sign_step != SIGN_IDLE)
 		return;
-	if (view == SETTINGS && section == SEC_PADS)
-		link_leave();
 	go(GO_HOME);
 	block_page = PAGE_HOME;
 	block_sel[PAGE_HOME] = 3; // o jogo grande, como ao ligar
@@ -2316,8 +2291,6 @@ static void input(uint16_t pressed)
 	// na fila e na grade da Loja, START é a busca
 	const bool search = view == SHOP && (shop == SHOP_LIST || shop == SHOP_GRID) && !shop_empty() && !(pressed & INPUT_GAMEPAD_BACK);
 	if (!panel && !search && (pressed & (INPUT_GAMEPAD_START | INPUT_GAMEPAD_BACK))) {
-		if (view == SETTINGS && section == SEC_PADS)
-			link_leave();
 		if (view == HOME || view == LIBRARY)
 			under = view;
 		else
@@ -2339,14 +2312,7 @@ static void input(uint16_t pressed)
 		input_details(pressed, dx, dy);
 	else if (view == SHOP)
 		input_shop(pressed, dx, dy);
-	else if (view == DISC) {
-		if (pressed & INPUT_GAMEPAD_B)
-			view = under;
-		else if (transfer_busy() && (pressed & INPUT_GAMEPAD_X))
-			transfer_cancel();
-		else if (!transfer_busy() && (pressed & INPUT_GAMEPAD_A))
-			transfer_disc();
-	} else if (view == LIBRARY)
+	else if (view == LIBRARY)
 		input_library(pressed, dx, dy);
 	else
 		input_home(pressed, dx, dy);
@@ -2366,8 +2332,6 @@ static void draw(void)
 		draw_community();
 	else if (back == FILES)
 		draw_files();
-	else if (back == DISC)
-		draw_disc();
 	else if (back == SHOP)
 		draw_shop();
 	else if (back == SETTINGS)
@@ -2455,7 +2419,7 @@ static void open_updated(void)
 	// só volta daqui se não conseguir abrir
 	open_program(update_program());
 	notice = NOTICE_OFF;
-	toast("Atualizada. Desligue e ligue o Xbox para usar");
+	toast("Atualizada. Abra a dash de novo para usar");
 }
 
 static void tell_updated(void)

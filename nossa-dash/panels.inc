@@ -52,10 +52,10 @@ static const Door *page_doors(int *n)
 		{ "Meu perfil", "Troque de perfil", ICON_USER, TO_GO, GO_WHO },
 	}, system_doors[] = {
 		{ "Configurações", "Aparência, biblioteca, perfis e mais", ICON_GEAR, TO_GO, GO_SETTINGS },
-		{ "Arquivos", "O que há no HD e no pendrive", ICON_FOLDER, TO_GO, GO_FILES },
-		{ "Copiar disco", "Leva o jogo do leitor para o HD", ICON_DISC, TO_GO, GO_DISC },
+		{ "Arquivos", "O que há no cartão SD", ICON_FOLDER, TO_GO, GO_FILES },
+		{ "Copiar cartucho", "Guarda o seu jogo no cartão SD", ICON_DOWNLOAD, TO_GO, GO_CARD },
 		{ "Rede", "Conexão, FTP e chat", ICON_WIFI, TO_GO, GO_NET },
-		{ "Controles", "Bateria e Bluetooth", ICON_PAD, TO_GO, GO_PADS },
+		{ "Controles", "Parear, trocar a ordem e ver a bateria", ICON_PAD, TO_GO, GO_PADS },
 		{ "Energia", "Desligar ou reiniciar", ICON_POWER, TO_GO, GO_POWER },
 	};
 	*n = home_page == AT_COMMUNITY ? 5 : 6;

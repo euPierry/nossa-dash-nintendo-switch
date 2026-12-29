@@ -304,3 +304,5 @@ void porte_jogos(PorteAchou achou)
 	if (f)
 		fclose(f);
 }
+
+void porte_controles(void) {}

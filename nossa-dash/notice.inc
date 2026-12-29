@@ -198,7 +198,7 @@ static void draw_notice(void)
 	right_text(x + w - pad, y + 134, UI_BOLD, TEXT, line);
 	ui_round(x + pad, y + 170, full, 12, 6, fade(TEXT, 0.15f), fade(TEXT, 0.15f));
 	ui_round(x + pad, y + 170, 12 + (full - 12) * at, 12, 6, ACCENT, ACCENT);
-	ui_text(x + pad, y + 206, UI_BODY, DIM, full, "Não desligue o Xbox. A dash abre de novo no fim.");
+	ui_text(x + pad, y + 206, UI_BODY, DIM, full, "Não desligue o Switch. A dash abre de novo no fim.");
 	if (loading && at < 1 && !update_cancelling())
 		notice_button(x + pad, y + h - 84, full, "B  Cancelar", false);
 }

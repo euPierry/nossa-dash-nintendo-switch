@@ -77,7 +77,7 @@ static void draw_who(void)
 	else if (sign_step != SIGN_IDLE)
 		snprintf(line, sizeof line, sign_step == SIGN_OUT ? "Saindo do perfil..." : "Entrando...");
 	else
-		snprintf(line, sizeof line, n > 1 ? "As conquistas e os jogos salvos ficam no perfil escolhido" : "Nenhum perfil neste Xbox");
+		snprintf(line, sizeof line, n > 1 ? "As conquistas e os jogos salvos ficam no perfil escolhido" : "Os perfis do Switch ainda não aparecem aqui");
 	centered(640, 198, UI_BODY, DIM, 0, line);
 	if (!profiles_ready || who_sel < 0)
 		return;

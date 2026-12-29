@@ -97,7 +97,7 @@ static void arrange_blocks(void)
 		item_block(p, 204, 0, 624, 304, games[0], 0);
 	} else {
 		link_block(p, 204, 0, 624, 304, SLATE, ICON_REFRESH, "Nenhum jogo ainda", 0, TO_RESCAN, 0);
-		blocks[p][3].sub = "Copie os jogos para Hdd1\\Games, cada um na sua pasta, e aperte A.";
+		blocks[p][3].sub = "Os jogos instalados no console aparecem aqui.";
 	}
 	item_block(p, 204, 312, 308, H, games[1], 0);
 	item_block(p, 520, 312, 308, H, games[2], 0);
@@ -123,8 +123,8 @@ static void arrange_blocks(void)
 
 	p = PAGE_GAMES;
 	link_block(p, 0, 0, 196, H, LEAF, ICON_PAD, "Meus jogos", tab_count(ALL_GAMES), TO_LIBRARY, ALL_GAMES);
-	link_block(p, 0, 156, 196, H, LEAF, ICON_DATABASE, "HD do Xbox", tab_count(ON_DISK), TO_LIBRARY, ON_DISK);
-	link_block(p, 0, 312, 196, H, LEAF, ICON_FOLDER, "Pendrive", tab_count(ON_STICK), TO_LIBRARY, ON_STICK);
+	link_block(p, 0, 156, 196, H, LEAF, ICON_CLOCK, "Recentes", tab_count(RECENTS), TO_LIBRARY, RECENTS);
+	link_block(p, 0, 312, 196, H, LEAF, ICON_BAG, "Baixar jogos", 0, TO_SHOP, TAB_PORTS);
 	for (int i = 0; i < 4; i++)
 		item_block(p, 204 + i % 2 * 316, i / 2 * 234, 308, 226, picks[i], 0);
 	for (int i = 0; i < top_count && i < 5; i++)
@@ -133,7 +133,7 @@ static void arrange_blocks(void)
 	p = PAGE_PROGRAMS;
 	link_block(p, 0, 0, 196, H, LEAF, ICON_APPS, "Meus programas", tab_count(PROGRAMS), TO_LIBRARY, PROGRAMS);
 	link_block(p, 0, 156, 196, H, LEAF, ICON_FOLDER, "Arquivos", 0, TO_GO, GO_FILES);
-	link_block(p, 0, 312, 196, H, LEAF, ICON_DISC, "Copiar disco", 0, TO_GO, GO_DISC);
+	link_block(p, 0, 312, 196, H, LEAF, ICON_DOWNLOAD, "Copiar cartucho", 0, TO_GO, GO_CARD);
 	item_block(p, 204, 0, 624, 304, programs[0], 0);
 	item_block(p, 204, 312, 308, H, programs[1], 1);
 	item_block(p, 520, 312, 308, H, programs[2], 2);
@@ -292,7 +292,7 @@ static void blocks_hints(const Hint *list, int n)
 static const char *where_from(int n)
 {
 	const int d = drive_of(items[n].path);
-	return !strncmp(items[n].path, "dvd:", 4) ? "Leitor de disco" : d >= 0 ? drives[d].label : "HD do Xbox";
+	return d >= 0 ? drives[d].label : "Cartão SD";
 }
 
 static bool has_art(int n)
