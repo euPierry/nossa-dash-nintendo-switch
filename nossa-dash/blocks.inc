@@ -278,12 +278,8 @@ static void blocks_hints(const Hint *list, int n)
 {
 	float x = 120;
 	for (int i = 0; i < n; i++) {
-		const char k = list[i].button[1] ? 0 : list[i].button[0];
-		const uint32_t colour = k == 'A' ? 0xFF4C9A10 : k == 'B' ? 0xFFC8262C : k == 'X' ? 0xFF1F66C1 : k == 'Y' ? 0xFFD99A00 : 0xFF5B656B;
-		float w = ui_width(UI_SMALLB, list[i].button) + 16;
-		w = w < 28 ? 28 : w;
-		ui_round(x, 660, w, 28, 14, colour, colour);
-		centered(x + w / 2, 665, UI_SMALLB, WHITE, 0, list[i].button);
+		const float w = pad_width(list[i].button, 28);
+		pad_button(x, 674, list[i].button, 28, PAD_LIGHT, PAD_DARK);
 		const float from = x;
 		x += w + 9;
 		x += ui_text(x, 663, UI_BODY, WHITE, 0, list[i].text);

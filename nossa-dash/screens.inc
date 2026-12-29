@@ -130,10 +130,57 @@ typedef struct {
 	const char *button, *text;
 } Hint;
 
+// ---- os botões, com a cara dos do Switch ----
+
+// Os nomes continuam os mesmos por dentro ("LB", "START"...); aqui só muda o desenho: redondos de uma cor só, L e R com o ombro
+// de fora arredondado, + e - e a cruz do direcional.
+static float pad_width(const char *name, float h)
+{
+	if (!strcmp(name, "LB RB"))
+		return h * 1.4f * 2 + 4;
+	return !strcmp(name, "LB") || !strcmp(name, "RB") ? h * 1.4f : h;
+}
+
+static void pad_button(float x, float cy, const char *name, float h, uint32_t fill, uint32_t ink)
+{
+	const float y = cy - h / 2, cx = x + h / 2;
+	if (!strcmp(name, "LB RB")) {
+		pad_button(x, cy, "LB", h, fill, ink);
+		pad_button(x + h * 1.4f + 4, cy, "RB", h, fill, ink);
+	} else if (!strcmp(name, "LB") || !strcmp(name, "RB")) {
+		const float w = h * 1.4f, half = w / 2;
+		const bool left = name[0] == 'L';
+		// o ombro de fora é redondo; o de dentro, quase reto
+		ui_round(left ? x : x + w - h, y, h, h, h / 2, fill, fill);
+		ui_round(left ? x + h / 2 : x, y, w - h / 2, h, h * 0.18f, fill, fill);
+		centered(x + half, cy - 9, UI_SMALLB, ink, 0, left ? "L" : "R");
+	} else if (!strcmp(name, "START") || !strcmp(name, "BACK")) {
+		ui_circle(cx, cy, h, fill);
+		const float arm = h * 0.27f, t = h * 0.11f;
+		ui_rect(cx - arm, cy - t / 2, arm * 2, t, ink);
+		if (name[0] == 'S') {
+			ui_rect(cx - t / 2, cy - arm, t, arm - t / 2, ink);
+			ui_rect(cx - t / 2, cy + t / 2, t, arm - t / 2, ink);
+		}
+	} else if (!strcmp(name, "BAIXO") || !strcmp(name, "DIREITA") || !strcmp(name, "ESQUERDA")) {
+		const float a = h * 0.34f;
+		const uint32_t faint = (fill & 0xFFFFFF) | 0x45000000;
+		ui_rect(cx - a / 2, cy - a / 2, a, a, faint);
+		ui_rect(cx - a / 2, cy - a * 1.5f, a, a, faint);
+		ui_rect(cx - a / 2, cy + a / 2, a, a, name[0] == 'B' ? fill : faint);
+		ui_rect(cx - a * 1.5f, cy - a / 2, a, a, name[0] == 'E' ? fill : faint);
+		ui_rect(cx + a / 2, cy - a / 2, a, a, name[0] == 'D' ? fill : faint);
+	} else {
+		ui_circle(cx, cy, h, fill);
+		centered(cx, cy - 9, UI_SMALLB, ink, 0, name);
+	}
+}
+
+enum { PAD_LIGHT = 0xFFF2F2F2, PAD_DARK = 0xFF2D2D30 };
+
 static float hint_width(const Hint *h)
 {
-	float b = ui_width(UI_SMALLB, h->button) + 16;
-	b = b < 26 ? 26 : b;
+	const float b = pad_width(h->button, 26);
 	return b + 10 + ui_width(STEAMY ? UI_TINY : STYLE == STYLE_SWITCH ? UI_BODY : UI_SMALL, h->text);
 }
 
@@ -141,10 +188,8 @@ static float hint(float x, float cy, const Hint *h)
 {
 	const bool dark = STYLE == STYLE_SWITCH;
 	const UiFont font = STEAMY ? UI_TINY : dark ? UI_BODY : UI_SMALL;
-	float b = ui_width(UI_SMALLB, h->button) + 16;
-	b = b < 26 ? 26 : b;
-	ui_round(x, cy - 13, b, 26, 13, dark ? 0xFF2D2D30 : WHITE, dark ? 0xFF2D2D30 : WHITE);
-	centered(x + b / 2, cy - 9, UI_SMALLB, dark ? WHITE : 0xFF000000, 0, h->button);
+	const float b = pad_width(h->button, 26);
+	pad_button(x, cy, h->button, 26, dark ? PAD_DARK : PAD_LIGHT, dark ? WHITE : PAD_DARK);
 	const uint32_t colour = dark ? TEXT : STEAMY ? WHITE : STYLE == STYLE_TAHOE ? WHITE : 0xC0FFFFFF;
 	soft_text(x + b + 10, cy - (font == UI_TINY ? 8.5f : font == UI_SMALL ? 9 : 11), font, colour, h->text);
 	touch_key(x, cy, hint_width(h), h->button);
@@ -519,8 +564,7 @@ static void menu_bar(const char *app)
 	if (!app) {
 		x += 18;
 		for (int side = 0; side < 2; side++) {
-			ui_border(x, 13, 28, 20, 7, 1.5f, 0xB0FFFFFF);
-			centered(x + 14, 14, UI_SMALLB, WHITE, 0, side ? "RB" : "LB");
+			pad_button(x, 23, side ? "RB" : "LB", 20, PAD_LIGHT, PAD_DARK);
 			touch_key(x, 23, 28, side ? "RB" : "LB");
 			x += 36;
 			for (int i = 0; !side && i < AREAS; i++) {

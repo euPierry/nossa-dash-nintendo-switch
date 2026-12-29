@@ -596,8 +596,8 @@ static void shop_floor(uint32_t mood)
 
 static void key_cap(float x, float y, const char *name, uint32_t ink)
 {
-	ui_round(x, y, 34, 22, 11, fade(ink, 0.16f), fade(ink, 0.16f));
-	centered(x + 17, y + 3, UI_SMALLB, ink, 0, name);
+	const bool light = ink == WHITE || (ink & 0xFF) > 0x80;
+	pad_button(x + 2, y + 11, name, 22, light ? PAD_LIGHT : PAD_DARK, light ? PAD_DARK : WHITE);
 	touch_key(x, y + 11, 34, name);
 }
 
@@ -648,7 +648,7 @@ static void shop_top(void)
 		float x = 640 - w / 2;
 		ui_round(x, y, w, h, h / 2, 0x29FFFFFF, 0x29FFFFFF);
 		for (int side = 0; side < 2; side++) {
-			centered(side ? x + w + 26 : x - 26, y + h / 2 - 9, UI_SMALLB, 0xB0FFFFFF, 0, side ? "RB" : "LB");
+			pad_button(side ? x + w + 12 : x - 40, y + h / 2, side ? "RB" : "LB", 20, PAD_LIGHT, PAD_DARK);
 			touch_key(side ? x + w + 16 : x - 36, y + h / 2, 20, side ? "RB" : "LB");
 		}
 		x += 4;
@@ -966,7 +966,7 @@ static void draw_shop_grid(int i, uint32_t mood)
 		else
 			snprintf(line, sizeof line, "Nada aqui ainda");
 		ui_text(x0, l->y + 4, UI_HEAD, ink, w, line);
-		ui_text(x0, l->y + 40, UI_BODY, soft, w, shop_query[0] ? "Aperte B para limpar a busca, ou LB e RB para procurar em outra aba." : "O que você baixar aparece aqui.");
+		ui_text(x0, l->y + 40, UI_BODY, soft, w, shop_query[0] ? "Aperte B para limpar a busca, ou L e R para procurar em outra aba." : "O que você baixar aparece aqui.");
 		const Hint list[] = { { "START", "Buscar" }, { "B", shop_query[0] ? "Limpar a busca" : "Voltar" } };
 		shop_hints(list, 2, "", false);
 		return;

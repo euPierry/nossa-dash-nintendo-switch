@@ -161,9 +161,9 @@ static void draw_keys(void)
 	float hx = x + 32;
 	const float hy = y + h - 40;
 	for (int i = 0; i < 5; i++) {
-		const float b = ui_width(UI_SMALLB, help[i].button) + 18;
-		ui_round(hx, hy, b, 26, 13, TEXT, TEXT);
-		centered(hx + b / 2, hy + 4, UI_SMALLB, STYLE == STYLE_TAHOE || STYLE == STYLE_SWITCH ? WHITE : 0xFF000000, 0, help[i].button);
+		const float b = pad_width(help[i].button, 26);
+		const bool light = STYLE == STYLE_TAHOE || STYLE == STYLE_SWITCH; // o fundo claro pede o botão escuro
+		pad_button(hx, hy + 13, help[i].button, 26, light ? PAD_DARK : PAD_LIGHT, light ? WHITE : PAD_DARK);
 		const float from = hx;
 		hx += b + 9;
 		hx += ui_text(hx, hy + 4, UI_SMALL, TEXT, 0, help[i].text);

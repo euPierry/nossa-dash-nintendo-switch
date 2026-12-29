@@ -83,7 +83,7 @@ static void panels_top(void)
 	ui_round(x, 20, w, 50, 25, 0x1FFFFFFF, 0x1FFFFFFF);
 	// os botões que trocam de lugar, dos dois lados
 	for (int side = 0; side < 2; side++) {
-		centered(side ? x + w + 22 : x - 22, 36, UI_SMALLB, 0x90FFFFFF, 0, side ? "RB" : "LB");
+		pad_button(side ? x + w + 8 : x - 36, 45, side ? "RB" : "LB", 20, PAD_LIGHT, PAD_DARK);
 		touch_key(side ? x + w + 12 : x - 32, 45, 20, side ? "RB" : "LB");
 	}
 	x += 4;
@@ -104,13 +104,11 @@ static void panels_hints(const Hint *list, int n)
 {
 	float x = 1248;
 	for (int i = n - 1; i >= 0; i--) {
-		float w = ui_width(UI_SMALLB, list[i].button) + 16;
-		w = w < 30 ? 30 : w;
+		const float w = pad_width(list[i].button, 30);
 		x -= ui_width(UI_BODY, list[i].text);
 		ui_text(x, 670, UI_BODY, WHITE, 0, list[i].text);
 		x -= w + 9;
-		ui_round(x, 666, w, 30, 15, 0x29FFFFFF, 0x29FFFFFF);
-		centered(x + w / 2, 672, UI_SMALLB, WHITE, 0, list[i].button);
+		pad_button(x, 681, list[i].button, 30, PAD_LIGHT, PAD_DARK);
 		touch_key(x, 681, w + 9 + ui_width(UI_BODY, list[i].text), list[i].button);
 		x -= 22;
 	}

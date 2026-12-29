@@ -62,13 +62,11 @@ static void shelf_hints(float y, const Hint *list, int n)
 {
 	float x = 1232;
 	for (int i = n - 1; i >= 0; i--) {
-		float w = ui_width(UI_SMALLB, list[i].button) + 14;
-		w = w < 28 ? 28 : w;
+		const float w = pad_width(list[i].button, 28);
 		x -= ui_width(UI_BODY, list[i].text);
 		ui_text(x, y + 3, UI_BODY, WHITE, 0, list[i].text);
 		x -= w + 9;
-		ui_round(x, y, w, 28, 5, WHITE, WHITE);
-		centered(x + w / 2, y + 5, UI_SMALLB, SHELF_INK, 0, list[i].button);
+		pad_button(x, y + 14, list[i].button, 28, WHITE, SHELF_INK);
 		touch_key(x, y + 14, w + 9 + ui_width(UI_BODY, list[i].text), list[i].button);
 		x -= 24;
 	}
