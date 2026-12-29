@@ -654,6 +654,11 @@ static u64 find_host(void)
 // Pede a memória toda quem vem com bibliotecas ao lado (os carregadores de jogos de Android) ou um memoria.txt.
 static bool needs_memory(const char *path)
 {
+	// DESLIGADO: no console o "am" do sistema abortou assim que o programa entrou no lugar do jogo (2128-0007).
+	// Só volta a valer quando a causa for entendida; para testar, criar nossa-dash/memoria-cheia-teste.txt.
+	struct stat on;
+	if (stat("game:\\memoria-cheia-teste.txt", &on) != 0)
+		return false;
 	char folder[512];
 	snprintf(folder, sizeof folder, "%s", path);
 	char *cut = strrchr(folder, '\\');
