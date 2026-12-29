@@ -11,3 +11,5 @@ switch/painel/*.ovl
 switch/painel/*.elf
 switch/painel/*.nacp
 switch/painel/*.map
+switch/menu-rapido/build/
+switch/menu-rapido/exefs.nsp
