@@ -298,7 +298,9 @@ static void home_catalog(void)
 		down = low ? 1 : 0;
 	const int n = home_item();
 	const uint32_t mood = catalog_scene(n, mix(1040, 800, down), mix(230, 30, down), 220);
+	corner_bare = true;
 	steam_corner();
+	corner_bare = false;
 	const float seen = 1 - down * 3; // os atalhos e os botões somem antes de a fila passar
 	if (seen > 0)
 		door_bar(48, 22, 38, 0x24FFFFFF, seen);

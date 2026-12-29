@@ -765,12 +765,15 @@ static void home_tahoe(void)
 // ---- SteamOS ----
 
 // relógio, rede e foto no canto de cima
+static bool corner_bare; // no início do Catálogo a fileira de botões já tem o da rede
+
 static void steam_corner(void)
 {
 	avatar(1194, 22, 38, 4);
 	const float w = clock_width(UI_NAME);
 	clock_draw(1176 - w, 28, UI_NAME, WHITE);
-	ui_icon(ICON_WIFI, 1176 - w - 43, 28, 25, online(NULL) ? WHITE : 0x60FFFFFF);
+	if (!corner_bare)
+		ui_icon(ICON_WIFI, 1176 - w - 43, 28, 25, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 
 // O início, a biblioteca e os programas no lugar do título.
@@ -789,11 +792,11 @@ static void steam_areas(void)
 // Os atalhos em fila: os primeiros com nome, os outros só com o ícone até receberem o foco. quiet: o fundo dos sem foco.
 static void door_bar(float x, float y, float h, uint32_t quiet, float alpha)
 {
-	enum { NAMED = 4 };
+	const int with_name = y < 100 ? 2 : 4; // em cima, a fileira divide o espaço com a bateria e o relógio
 	int n;
 	const uint8_t *k = keys(&n);
 	for (int i = 0; i < n; i++) {
-		const bool lit = zone == Z_KEYS && card == i, named = i < NAMED || lit;
+		const bool lit = zone == Z_KEYS && card == i, named = i < with_name || lit;
 		const float w = named ? 48 + ui_width(UI_BOLD, go_names[k[i]]) + 16 : h + 4;
 		const uint32_t fill = fade(lit ? WHITE : quiet, alpha), ink = fade(lit ? 0xFF0E141B : WHITE, alpha);
 		ui_round(x, y, w, h, 5, fill, fill);
