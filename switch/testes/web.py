@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as d:
         s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(tipo, directory=str(raiz)))
         s.handle_error = lambda *a: None
         threading.Thread(target=s.serve_forever, daemon=True).start()
-        r = subprocess.run([str(exe), f'http://127.0.0.1:{s.server_port}/dbz/'], timeout=60)
+        r = subprocess.run([str(exe), f'http://127.0.0.1:{s.server_port}/dbz/'], timeout=60, env={**os.environ, **({'COM_RANGE': '1'} if tipo is ComRange else {})})
         s.shutdown()
         if r.returncode:
             sys.exit(f'falhou com {tipo.__name__}')

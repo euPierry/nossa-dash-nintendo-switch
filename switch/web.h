@@ -249,6 +249,22 @@ static inline int web_close(void *cookie)
 	return 0;
 }
 
+// O servidor entrega um pedaço do meio?
+static inline bool web_ranges(const char *url)
+{
+	Web *w = calloc(1, sizeof *w);
+	if (!w)
+		return false;
+	w->fd = -1;
+	snprintf(w->url, sizeof w->url, "%s", url);
+	uint64_t length, total;
+	const bool yes = web_request(w, 1, &length, &total) == 206;
+	if (w->fd >= 0)
+		close(w->fd);
+	free(w);
+	return yes;
+}
+
 // O arquivo do servidor como um FILE só de leitura; NULL se não respondeu.
 static inline FILE *web_file(const char *url)
 {

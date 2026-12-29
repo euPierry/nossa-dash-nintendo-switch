@@ -41,6 +41,7 @@ int main(int argc, char **argv)
 	for (long at = 0; at + 300000 < 3000000; at += 300000 - 1000)
 		check(f, at, 300000);
 	fclose(f);
+	assert(web_ranges(e[game].url) == (getenv("COM_RANGE") != NULL));
 	assert(!web_file("http://127.0.0.1:1/nada") && web_list("http://127.0.0.1:1/", e, 16) < 0);
 	puts("web ok");
 	return 0;

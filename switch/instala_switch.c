@@ -57,6 +57,7 @@ typedef struct {
 	u8 sums[NSP_MAX][SHA256_HASH_SIZE];
 	bool added[NSP_MAX], had[NSP_MAX], used[NSP_MAX];
 	int logged;
+	bool whole; // o servidor não entrega pedaços do arquivo
 } Job;
 
 // tickets e certificados, guardados quando a leitura passa por eles
@@ -158,9 +159,13 @@ static size_t read_cnmt(Job *j, const NcmContentId *id, u8 *out)
 	FsFileSystem fs;
 	FsDir dir;
 	size_t size = 0;
-	if (R_FAILED(ncmContentStorageGetPath(&j->storage, where, sizeof where, id)) ||
-		R_FAILED(fsOpenFileSystem(&fs, FsFileSystemType_ContentMeta, where)))
+	Result r = ncmContentStorageGetPath(&j->storage, where, sizeof where, id);
+	if (R_SUCCEEDED(r)) // com todos os atributos: os firmwares novos pedem
+		r = fsOpenFileSystemWithId(&fs, 0, FsFileSystemType_ContentMeta, where, FsContentAttributes_All);
+	if (R_FAILED(r)) {
+		xsdk_log_write("instalar: abrir a ficha deu %x (%s)", r, where);
 		return 0;
+	}
 	if (R_SUCCEEDED(fsFsOpenDirectory(&fs, "/", FsDirOpenMode_ReadFiles, &dir))) {
 		static FsDirectoryEntry e;
 		s64 got = 0;
@@ -331,10 +336,25 @@ static const char *install(Job *j, const NspFile *files, int count)
 	}
 	if (!metas)
 		return "Este arquivo não tem nada para instalar";
+	// A ficha primeiro, quando o servidor entrega pedaços: se o console não abrir, se sabe antes de baixar o jogo.
+	if (!j->whole)
+		for (int i = 0; i < count; i++)
+			if (nsp_ends(files[i].name, ".cnmt.nca")) {
+				const char *why = put(j, files, i);
+				if (why)
+					return why;
+				NcmContentId id;
+				nsp_id(files[i].name, id.c);
+				static u8 c[CNMT_MAX];
+				if (!cnmt_ok(c, read_cnmt(j, &id, c)))
+					return "O console não abriu a ficha deste arquivo (o código está no registro)";
+			}
 	ordering = files;
 	qsort(order, (size_t)count, sizeof *order, by_position);
 	for (int o = 0; o < count; o++) {
 		const int i = order[o];
+		if (j->added[i])
+			continue; // a ficha, já gravada
 		if (nsp_ends(files[i].name, ".nca") || nsp_ends(files[i].name, ".ncz")) {
 			const char *why = put(j, files, i);
 			if (why)
@@ -369,6 +389,7 @@ static void *run(void *unused)
 		if (j.in)
 			setvbuf(j.in, NULL, _IOFBF, 0x40000);
 		j.part = malloc(PART);
+		j.whole = j.in && !strncasecmp(file, "http://", 7) && !web_ranges(file);
 	}
 	if (j.in && j.part) {
 		why = "O sistema não deixou instalar";
