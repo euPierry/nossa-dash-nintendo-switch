@@ -609,3 +609,17 @@ void porte_jogos(PorteAchou found)
 	installed(found);
 	programs(found, "hdd:\\switch", true);
 }
+
+bool system_battery(int *percent, bool *charging)
+{
+	static bool open;
+	if (!open)
+		open = R_SUCCEEDED(psmInitialize());
+	u32 level = 0;
+	PsmChargerType charger = PsmChargerType_Unconnected;
+	if (!open || R_FAILED(psmGetBatteryChargePercentage(&level)) || R_FAILED(psmGetChargerType(&charger)))
+		return false;
+	*percent = level > 100 ? 100 : (int)level;
+	*charging = charger != PsmChargerType_Unconnected;
+	return true;
+}

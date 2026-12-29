@@ -59,12 +59,70 @@ static const struct tm *clock_tm(void)
 	return &t;
 }
 
+static int battery_level = -1;
+static bool battery_charging;
+
 static const char *clock_text(void)
 {
 	static char s[8];
 	strftime(s, sizeof s, "%H:%M", clock_tm());
 	return s;
 }
+
+// A bateria do Switch vai sempre junto do relógio, com a fonte e a cor de cada estilo. Carregando: raio e enchimento verdes.
+static float clock_width(UiFont font)
+{
+	float w = ui_width(font, clock_text());
+#ifdef NOSSA_SWITCH
+	static int level = -1, frames;
+	static bool charging;
+	if (frames-- <= 0) {
+		frames = 120;
+		if (!system_battery(&level, &charging))
+			level = -1;
+	}
+	battery_level = level;
+	battery_charging = charging;
+	if (level >= 0) {
+		char percent[8];
+		snprintf(percent, sizeof percent, "%d%%", level);
+		w += (charging ? 14 : 0) + 30 + 7 + ui_width(UI_BODY, percent) + 16;
+	}
+#endif
+	return w;
+}
+
+// x é a ponta esquerda do conjunto, e y o mesmo que o relógio usaria sozinho.
+static void clock_draw(float x, float y, UiFont font, uint32_t argb)
+{
+	clock_width(font);
+#ifdef NOSSA_SWITCH
+	if (battery_level >= 0) {
+		const float top = y + (font == UI_CLOCK ? 20 : 4);
+		const uint32_t good = 0xFF3CC35A, fill = battery_charging ? good : battery_level <= 15 ? 0xFFE5484D : argb;
+		if (battery_charging) {
+			// o raio, em tirinhas
+			for (int i = 0; i < 15; i++) {
+				const float from = i < 7 ? 7 - i : i < 9 ? 1 : 5 - (i - 9) * 0.8f, wide = i < 7 ? 4 : i < 9 ? 9 : 4;
+				ui_rect(x + from, top + i, wide, 1, good);
+			}
+			x += 14;
+		}
+		const float round = STEAMY ? 1 : 4;
+		ui_border(x, top, 27, 15, round, 1.6f, argb);
+		ui_rect(x + 27, top + 4.5f, 3, 6, argb);
+		ui_rect(x + 3, top + 3, 21.0f * (battery_level < 4 ? 4 : battery_level) / 100, 9, fill);
+		char percent[8];
+		snprintf(percent, sizeof percent, "%d%%", battery_level);
+		x += 37;
+		x = ui_text(x, y + (font == UI_CLOCK ? 17 : 1), UI_BODY, argb, 0, percent) + x + 16;
+	}
+#endif
+	ui_text(x, y, font, argb, 0, clock_text());
+}
+
+// encostado pela direita
+static void clock_right(float right, float y, UiFont font, uint32_t argb) { clock_draw(right - clock_width(font), y, font, argb); }
 
 // a rede é consultada uma vez por segundo
 static bool online(char ip[32])
@@ -583,9 +641,10 @@ static void menu_bar(const char *app)
 	}
 	const struct tm *t = clock_tm();
 	char line[48];
-	snprintf(line, sizeof line, "%s %d de %s  %s", days[t->tm_wday % 7], t->tm_mday, months[t->tm_mon % 12], clock_text());
-	const float w = ui_width(UI_BOLD, line);
+	snprintf(line, sizeof line, "%s %d de %s", days[t->tm_wday % 7], t->tm_mday, months[t->tm_mon % 12]);
+	const float clock = clock_width(UI_BOLD), w = ui_width(UI_BOLD, line) + 16 + clock;
 	soft_text(1248 - w, 12, UI_BOLD, WHITE, line);
+	clock_draw(1248 - clock, 12, UI_BOLD, WHITE);
 	ui_icon(ICON_WIFI, 1248 - w - 38, 12, 22, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 
@@ -645,7 +704,7 @@ static void home_tahoe(void)
 	snprintf(line, sizeof line, "%d", t->tm_mday);
 	ui_text(850, 105, UI_CLOCK, INK, 0, line);
 	ui_text(850, 183, UI_SMALL, DIM, 0, months[t->tm_mon % 12]);
-	ui_text(1202 - ui_width(UI_CLOCK, clock_text()), 108, UI_CLOCK, INK, 0, clock_text());
+	right_text(1202, 108, UI_CLOCK, INK, clock_text()); // a bateria já está na barra de cima
 
 	const SystemStats *s = stats_now();
 	ui_glass(828, 247, 396, 153, 28);
@@ -709,8 +768,8 @@ static void home_tahoe(void)
 static void steam_corner(void)
 {
 	avatar(1194, 22, 38, 4);
-	const float w = ui_width(UI_NAME, clock_text());
-	ui_text(1176 - w, 28, UI_NAME, WHITE, 0, clock_text());
+	const float w = clock_width(UI_NAME);
+	clock_draw(1176 - w, 28, UI_NAME, WHITE);
 	ui_icon(ICON_WIFI, 1176 - w - 43, 28, 25, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 
@@ -807,7 +866,7 @@ static void ps5_areas(void)
 			touch(x - 12, 18, w + 24, 56, T_NOW, 0, SET(want_area, k));
 			x += w + 28;
 		}
-	right_text(1216, 34, UI_NAME, WHITE, clock_text());
+	clock_right(1216, 34, UI_NAME, WHITE);
 }
 
 // a Loja e a Comunidade, que ficam paradas no começo da fileira
@@ -840,8 +899,10 @@ static void home_ps5(void)
 	ps5_areas();
 	int total;
 	const uint8_t *k = keys(&total);
+	// os ícones terminam onde a bateria e o relógio começam
+	const float first = 1216 - clock_width(UI_NAME) - 44 - (total - 1) * 56;
 	for (int i = 0; i < total; i++) {
-		const float cx = 776 + i * 56;
+		const float cx = first + i * 56;
 		const bool lit = zone == Z_KEYS && card == i;
 		if (lit) {
 			ui_circle(cx, 48, 46, WHITE);
@@ -928,8 +989,8 @@ static void home_xbox(void)
 	avatar(56, 30, 52, 26);
 	ui_text(122, 34, UI_BOLD, WHITE, 220, signed_name[0] ? signed_name : "Jogador");
 	ui_text(122, 58, UI_SMALL, 0xB0FFFFFF, 0, "Nossa Dash");
-	const float cw = ui_width(UI_NAME, clock_text());
-	ui_text(1224 - cw, 43, UI_NAME, WHITE, 0, clock_text());
+	const float cw = clock_width(UI_NAME);
+	clock_draw(1224 - cw, 43, UI_NAME, WHITE);
 	ui_icon(ICON_WIFI, 1224 - cw - 41, 43, 25, online(NULL) ? WHITE : 0x60FFFFFF);
 	int total;
 	const uint8_t *k = keys(&total);
@@ -991,7 +1052,7 @@ static void home_switch(void)
 	ui_rect(0, 0, 1280, 720, BG);
 	avatar(56, 32, 54, 27);
 	ui_icon(ICON_WIFI, 1196, 45, 28, online(NULL) ? TEXT : 0x602D2D30);
-	right_text(1178, 45, UI_NAME, TEXT, clock_text());
+	clock_right(1178, 45, UI_NAME, TEXT);
 	if (!shown_count)
 		nothing_here(640, 270);
 	const bool games = zone == Z_GAMES;
@@ -1219,7 +1280,7 @@ static void draw_library(void)
 		}
 		const float w = ui_text(340, 34, UI_HEAD, WHITE, 0, title);
 		ui_text(354 + w, 41, UI_BODY, 0x80FFFFFF, 0, tab == RECENTS ? "Mais novos primeiro" : tab == RANKED ? "Do mais aberto ao menos" : reverse_order ? "Z a A" : "A a Z");
-		right_text(1224, 36, UI_NAME, WHITE, clock_text());
+		clock_right(1224, 36, UI_NAME, WHITE);
 	} else {
 		ui_rect(0, 0, 1280, 720, BG);
 		ui_icon(programs ? ICON_APPS : ICON_GRID, 56, 30, 32, 0xFFE60012);
@@ -1359,7 +1420,7 @@ static void details_plain(int n)
 		ui_gradient(0, 260, 1280, 460, dark, 0xD0000000 | dark);
 		ui_text(l->x, 104, UI_HUGE, WHITE, 1150, items[n].name);
 		ui_text(l->x + 2, 190, UI_BODY, 0xD0FFFFFF, 1150, line);
-		right_text(1216, 34, UI_NAME, WHITE, clock_text());
+		clock_right(1216, 34, UI_NAME, WHITE);
 	}
 	for (int i = 0; i < DETAIL_ITEMS; i++) {
 		const float y = l->y + i * l->step;

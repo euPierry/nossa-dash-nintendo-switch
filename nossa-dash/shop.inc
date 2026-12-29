@@ -638,8 +638,8 @@ static void shop_top(void)
 		} else {
 			avatar(32, 23, 44, 22);
 			ui_text(shop_leave(88, 34, WHITE), 34, UI_BOLD, WHITE, 0, "Loja");
-			const float cw = ui_width(UI_NAME, clock_text());
-			ui_text(1248 - cw, 32, UI_NAME, WHITE, 0, clock_text());
+			const float cw = clock_width(UI_NAME);
+			clock_draw(1248 - cw, 32, UI_NAME, WHITE);
 			ui_icon(ICON_WIFI, 1248 - cw - 38, 33, 24, online(NULL) ? WHITE : 0x60FFFFFF);
 		}
 		float w = 8;
@@ -691,7 +691,7 @@ static void shop_top(void)
 		shelf_top(true, 26);
 	} else if (STYLE == STYLE_SWITCH) {
 		avatar(1194, 22, 38, 19);
-		right_text(1176, 28, UI_NAME, ink, clock_text());
+		clock_right(1176, 28, UI_NAME, ink);
 	} else {
 		steam_corner();
 	}

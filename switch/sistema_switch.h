@@ -22,6 +22,8 @@ void casa_quadro(void);
 void casa_jogo(u64 id);
 void casa_programa(const char *path); // um .nro, direto
 void casa_controles(void);
+void casa_voltou_da_janela(void); // uma janela do sistema fechou: o que foi apertado nela não vale mais
+bool perfis_uid_escolhido(AccountUid *out); // perfis_switch.c: quem a pessoa escolheu para jogar
 bool casa_energia(bool restart);
 // para as outras threads
 bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa

@@ -1214,7 +1214,11 @@ static void who_done(void)
 	else if (signed_xuid)
 		snprintf(line, sizeof line, "Entrou como %s", signed_name);
 	else
+		#ifdef NOSSA_SWITCH
+		snprintf(line, sizeof line, "O jogo vai perguntar quem joga");
+#else
 		snprintf(line, sizeof line, "Jogando sem perfil");
+#endif
 	toast(line);
 	if (view == WHO)
 		view = under;
@@ -1704,6 +1708,19 @@ static void act(const Row *r)
 	case DO_WHO:
 		open_who();
 		break;
+#ifdef NOSSA_SWITCH
+	case DO_NEW_USER:
+	case DO_NICK:
+	case DO_FACE:
+	case DO_MY_PAGE: {
+		const int which = r->action == DO_NEW_USER ? PERFIS_CRIAR : r->action == DO_NICK ? PERFIS_NOME : r->action == DO_FACE ? PERFIS_FOTO : PERFIS_PAGINA;
+		if (!perfis_janela(which, signed_xuid))
+			message = "O Switch não abriu essa janela.";
+		if (profiles_ready)
+			scan_profiles();
+		break;
+	}
+#endif
 	case DO_UPDATE:
 		if (update_state() != UPDATE_FOUND)
 			notice_check();

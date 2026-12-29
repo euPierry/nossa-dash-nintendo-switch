@@ -95,8 +95,8 @@ static void panels_top(void)
 		touch(x, 16, tw, 58, T_NOW, 0, SET(want_area, i));
 		x += tw;
 	}
-	const float cw = ui_width(UI_NAME, clock_text());
-	ui_text(1248 - cw, 32, UI_NAME, WHITE, 0, clock_text());
+	const float cw = clock_width(UI_NAME);
+	clock_draw(1248 - cw, 32, UI_NAME, WHITE);
 	ui_icon(ICON_WIFI, 1248 - cw - 38, 33, 24, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 

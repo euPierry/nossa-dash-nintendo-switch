@@ -8,7 +8,7 @@ static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_US
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_UPDATE, DO_CHAT, DO_SHOP };
+	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_NEW_USER, DO_NICK, DO_FACE, DO_MY_PAGE, DO_UPDATE, DO_CHAT, DO_SHOP };
 enum { LOOK_ROW = 100 }; // em arg de ROW_THEME: daqui em diante, os temas da comunidade instalados
 
 typedef struct {
@@ -99,7 +99,15 @@ static void build_rows(void)
 		add_row(ROW_LINK, DO_RESCAN, ICON_REFRESH, "Procurar jogos de novo", scan_busy ? "Procurando..." : line, "");
 	} else if (section == SEC_PROFILES) {
 		add_switch(DO_ASK, ICON_POWER, "Perguntar ao ligar", "Escolha quem vai jogar toda vez que ligar o console", ask_profile);
-		add_row(ROW_LINK, DO_WHO, ICON_USER, "Trocar de perfil", "", signed_name[0] ? signed_name : "Sem perfil");
+		add_row(ROW_LINK, DO_WHO, ICON_USER, "Trocar de perfil", "", signed_name[0] ? signed_name : NOBODY);
+#ifdef NOSSA_SWITCH
+		if (signed_name[0]) {
+			add_row(ROW_LINK, DO_MY_PAGE, ICON_USER, "Minha página", "Atividade e informações de quem está jogando", "");
+			add_row(ROW_LINK, DO_NICK, ICON_USER, "Mudar o nome", "Abre a janela do Switch", "");
+			add_row(ROW_LINK, DO_FACE, ICON_USER, "Mudar a foto", "Abre a janela do Switch", "");
+		}
+		add_row(ROW_LINK, DO_NEW_USER, ICON_USER, "Criar usuário", "Usuário do console, sem conta da Nintendo", "");
+#endif
 		for (int i = 0; i < profile_count; i++) {
 			add_switch(DO_PROFILE, profiles[i].hidden ? ICON_HIDE : ICON_EYE, profiles[i].name, "Aparece na tela de perfis", !profiles[i].hidden);
 			rows[row_count - 1].arg = i;
@@ -455,7 +463,7 @@ static void draw_settings(void)
 	} else if (STYLE == STYLE_PS5) {
 		ps5_blue();
 		ui_text(64, 42, UI_LIGHT, WHITE, 0, "Configurações");
-		right_text(1216, 50, UI_NAME, WHITE, clock_text());
+		clock_right(1216, 50, UI_NAME, WHITE);
 		for (int i = 0; i < SECTIONS; i++) {
 			const float y = 124 + i * 66;
 			const bool on = i == section;
@@ -482,13 +490,13 @@ static void draw_settings(void)
 			ui_text(97, y + 18, on ? UI_BOLD : UI_BODY, on ? WHITE : 0xC0FFFFFF, 250, section_names[i]);
 		}
 		ui_text(428, 40, UI_HEAD, WHITE, 0, section_names[section]);
-		right_text(1224, 40, UI_NAME, WHITE, clock_text());
+		clock_right(1224, 40, UI_NAME, WHITE);
 	} else {
 		ui_rect(0, 0, 1280, 720, BG);
 		ui_rect(408, 96, 872, 562, PANEL);
 		ui_icon(ICON_GEAR, 56, 30, 32, TEXT);
 		ui_text(102, 31, UI_HEAD, TEXT, 0, "Configurações");
-		right_text(1224, 33, UI_NAME, TEXT, clock_text());
+		clock_right(1224, 33, UI_NAME, TEXT);
 		ui_rect(56, 80, 1168, 1.5f, LINE);
 		for (int i = 0; i < SECTIONS; i++) {
 			const float y = 112 + i * 64;
@@ -653,7 +661,7 @@ static Area page(const char *title, const char *sub, int open)
 		ps5_blue();
 	else
 		ui_rect(0, 0, 1280, 720, BG);
-	right_text(1224, 40, UI_NAME, TEXT, clock_text());
+	clock_right(1224, 40, UI_NAME, TEXT);
 	if (STYLE == STYLE_PS5)
 		ui_text(64, 34, UI_LIGHT, TEXT, 0, title);
 	else

@@ -268,8 +268,8 @@ static void blocks_corner(void)
 	avatar(1120, 26, 40, 6);
 	float x = 1104 - ui_width(UI_BOLD, player_name());
 	ui_text(x, 35, UI_BOLD, WHITE, 0, player_name());
-	x -= 16 + ui_width(UI_BODY, clock_text());
-	ui_text(x, 35, UI_BODY, WHITE, 0, clock_text());
+	x -= 16 + clock_width(UI_BODY);
+	clock_draw(x, 35, UI_BODY, WHITE);
 	ui_icon(ICON_WIFI, x - 38, 35, 22, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 

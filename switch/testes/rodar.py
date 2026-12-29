@@ -56,7 +56,7 @@ def compila(t, nome='dash', da_dash=FONTES, do_switch=('comum.c', 'ausente.c', '
     dash = t / nome
     fontes = [t / 'nossa-dash' / f for f in da_dash] + [t / 'switch' / f for f in do_switch]
     opcoes = ['-std=gnu17', '-D_GNU_SOURCE=', '-DNOSSA_SWITCH', '-g', '-O2', '-Wall', '-Wextra', '-Wno-unused-function', '-Wno-format-truncation',
-              '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/nossa-dash']
+              '-fsanitize=address,undefined', '-include', 'caminho.h', f'-I{t}/switch/inc', f'-I{t}/switch/testes/inc', f'-I{t}/switch', f'-I{t}/nossa-dash']
     def um(f):
         subprocess.run(['gcc', *opcoes, '-c', str(f), '-o', str(t / (f.stem + '.o'))], check=True)
         return str(t / (f.stem + '.o'))

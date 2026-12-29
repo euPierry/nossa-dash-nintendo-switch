@@ -67,7 +67,7 @@ static void draw_who(void)
 			ui_glow(640, 0, 900, 460, fade(ACCENT, 0.35f));
 	}
 	if (STYLE != STYLE_TAHOE)
-		right_text(1224, 40, UI_NAME, TEXT, clock_text());
+		clock_right(1224, 40, UI_NAME, TEXT);
 	if (STYLE == STYLE_TAHOE)
 		ui_glass(96, 96, 1088, 500, 36);
 	centered(640, 142, UI_LIGHT, TEXT, 0, "Quem está jogando?");
@@ -77,7 +77,11 @@ static void draw_who(void)
 	else if (sign_step != SIGN_IDLE)
 		snprintf(line, sizeof line, sign_step == SIGN_OUT ? "Saindo do perfil..." : "Entrando...");
 	else
+		#ifdef NOSSA_SWITCH
+		snprintf(line, sizeof line, n > 1 ? "Os jogos abrem com este usuário, e o que for salvo fica nele" : "Crie um usuário em Configurações, Perfis");
+#else
 		snprintf(line, sizeof line, n > 1 ? "As conquistas e os jogos salvos ficam no perfil escolhido" : "Os perfis do Switch ainda não aparecem aqui");
+#endif
 	centered(640, 198, UI_BODY, DIM, 0, line);
 	if (!profiles_ready || who_sel < 0)
 		return;
@@ -103,7 +107,7 @@ static void draw_who(void)
 		if (lit)
 			ui_ring(x, top, s, s, radius, 4, 5, STYLE == STYLE_PS5 || STEAMY || STYLE == STYLE_XBOX ? WHITE : ACCENT);
 		const bool in = p ? p->xuid == signed_xuid : !signed_xuid;
-		centered(cx, y + size + 32, lit ? UI_BOLD : UI_BODY, lit ? TEXT : DIM, step - 14, p ? p->name : "Sem perfil");
+		centered(cx, y + size + 32, lit ? UI_BOLD : UI_BODY, lit ? TEXT : DIM, step - 14, p ? p->name : NOBODY);
 		if (in) {
 			const uint32_t good = STYLE == STYLE_TAHOE || STYLE == STYLE_SWITCH ? 0xFF137A3D : 0xFF7FD87F;
 			const float w = ui_width(UI_SMALL, "Em uso");

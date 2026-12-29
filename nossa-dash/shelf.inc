@@ -53,8 +53,8 @@ static void shelf_top(bool only_corner, float y)
 		x += w + 26;
 	}
 	avatar(1200, y, 32, 16);
-	const float w = ui_width(UI_NAME, clock_text());
-	ui_text(1186 - w, y + 3, UI_NAME, WHITE, 0, clock_text());
+	const float w = clock_width(UI_NAME);
+	clock_draw(1186 - w, y + 3, UI_NAME, WHITE);
 	ui_icon(ICON_WIFI, 1186 - w - 38, y + 4, 24, online(NULL) ? WHITE : 0x60FFFFFF);
 }
 

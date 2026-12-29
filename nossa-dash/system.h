@@ -23,6 +23,8 @@ typedef struct {
 
 // Espaço de uma unidade ("usb1:\\"), em GB; false se ela não responde.
 bool system_space(const char *root, float *free_gb, float *total_gb);
+// A bateria do console, em %, e se está no carregador. false: não sei.
+bool system_battery(int *percent, bool *charging);
 // true se a unidade está ligada. device é o nome no sistema, sem barra no fim. Não escreve no registro: é chamada o tempo todo.
 bool system_drive_opens(const char *name, const char *device);
 void system_stats(SystemStats *stats);

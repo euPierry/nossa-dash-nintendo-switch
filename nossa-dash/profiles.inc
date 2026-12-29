@@ -1,4 +1,13 @@
-// Perfis do Xbox: quais existem nas unidades, quem entrou e a troca. Incluído por main.c.
+// Perfis: quais existem, quem entrou e a troca. Incluído por main.c. No Xbox vêm das unidades; no Switch, do console.
+#ifdef NOSSA_SWITCH
+#include "perfis.h"
+#endif
+
+#ifdef NOSSA_SWITCH
+#define NOBODY "Perguntar no jogo"
+#else
+#define NOBODY "Sem perfil"
+#endif
 
 enum { MAX_PROFILES = 12, FACE_MAX = 0x4000 };
 
@@ -38,6 +47,7 @@ static void toggle_profile(int n)
 			hidden_profiles[i--] = hidden_profiles[--hidden_profile_count];
 }
 
+#ifndef NOSSA_SWITCH
 // UTF-16 do Xbox para UTF-8, só o que a fonte da dash tem
 static void wide_text(char *out, size_t size, const uint8_t *in, int max)
 {
@@ -162,11 +172,14 @@ static void scan_profiles(void)
 	xsdk_log_write("perfis: %d", profile_count);
 }
 
+#endif
+
 // ---- quem entrou ----
 
 static uint64_t signed_xuid; // 0 = ninguém
 static char signed_name[20];
 
+#ifndef NOSSA_SWITCH
 static void refresh_signed(void)
 {
 	USER_SIGNIN_INFO info = { 0 };
@@ -177,6 +190,34 @@ static void refresh_signed(void)
 	signed_xuid = now;
 	snprintf(signed_name, sizeof signed_name, "%.15s", in ? info.name : "");
 }
+
+#else
+// No Switch os perfis são os usuários do console (perfis_switch.c), e "quem entrou" é quem vai jogar.
+static void refresh_signed(void)
+{
+	signed_xuid = perfis_escolhido();
+	signed_name[0] = 0;
+	for (int i = 0; signed_xuid && i < profile_count; i++)
+		if (profiles[i].xuid == signed_xuid)
+			snprintf(signed_name, sizeof signed_name, "%.*s", (int)sizeof signed_name - 1, profiles[i].name);
+}
+
+// Refaz a lista. As fotos antigas não são soltas: a tela pode estar lendo, e a chave muda quando a foto muda.
+static void scan_profiles(void)
+{
+	Perfil found[PERFIS_MAX];
+	const int n = perfis_lista(found);
+	for (int i = 0; i < n && i < MAX_PROFILES; i++) {
+		Profile *p = &profiles[i];
+		*p = (Profile){ .xuid = found[i].id, .hidden = profile_hidden(found[i].id), .face = found[i].face, .face_size = found[i].face_size };
+		snprintf(p->name, sizeof p->name, "%s", found[i].name);
+		snprintf(p->key, sizeof p->key, "@%016llX%X", (unsigned long long)p->xuid, (unsigned)(p->face_size & 0xFFFFF));
+	}
+	profile_count = n < MAX_PROFILES ? n : MAX_PROFILES;
+	refresh_signed();
+	xsdk_log_write("perfis: %d", profile_count);
+}
+#endif
 
 static const Profile *signed_profile(void)
 {
@@ -210,12 +251,16 @@ static bool just_turned_on(void)
 
 // ---- entrar e sair ----
 
-enum { LOGON_ADD = 0x425, LOGON_REMOVE = 0x8 }; // 0x425: sem Live, sem aviso na tela, como a dash da Microsoft
 enum { SIGN_IDLE, SIGN_OUT, SIGN_IN };
 static int sign_step;
+static bool sign_failed;
+
+#ifndef NOSSA_SWITCH
+
+enum { LOGON_ADD = 0x425, LOGON_REMOVE = 0x8 }; // 0x425: sem Live, sem aviso na tela, como a dash da Microsoft
 static uint64_t sign_target;
 static uint32_t sign_frames;
-static bool sign_failed, sign_stuck;
+static bool sign_stuck;
 static XAM_OVERLAPPED sign_call;
 static uint64_t sign_list[4]; // o XAM lê enquanto trabalha
 
@@ -300,3 +345,21 @@ static bool sign_frame(void)
 	sign_failed = true;
 	return true;
 }
+#else
+// Trocar é só anotar quem vai jogar: vale na hora.
+static bool sign_start(uint64_t xuid)
+{
+	sign_failed = false;
+	perfis_escolhe(xuid);
+	refresh_signed();
+	return true;
+}
+
+static bool sign_frame(void)
+{
+	static uint32_t frames;
+	if (frames++ % 120 == 0)
+		refresh_signed();
+	return false;
+}
+#endif

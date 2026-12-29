@@ -179,9 +179,19 @@ static void run_window(AppletHolder *window)
 		appletHolderJoin(window);
 }
 
-// O jogo precisa receber quem vai jogar. Com um perfil só, é ele; com mais, a pessoa escolhe. false: desistiu.
+void casa_voltou_da_janela(void)
+{
+	hear();
+	wants_home = false;
+}
+
+// O jogo precisa receber quem vai jogar. Com um perfil só ou um escolhido,
+// é ele; senão a pessoa escolhe. false: desistiu.
 static bool choose_user(u64 id, AccountUid *user)
 {
+	// quem foi escolhido nos perfis da dash entra direto; sem escolha e com mais de um, o sistema pergunta
+	if (perfis_uid_escolhido(user))
+		return true;
 	AccountUid users[ACC_USER_LIST_SIZE];
 	s32 count = 0;
 	Result r = accountInitialize(AccountServiceType_System);

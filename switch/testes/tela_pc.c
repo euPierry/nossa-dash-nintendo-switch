@@ -314,3 +314,32 @@ bool porte_toque(float *x, float *y)
 			return true;
 	return false;
 }
+
+// ---- usuários inventados ----
+
+#include <string.h>
+#include "perfis.h"
+
+static uint64_t fake_chosen = 1;
+int perfis_lista(Perfil out[PERFIS_MAX])
+{
+	static const char *const names[] = { "Ana", "Bia" };
+	for (int i = 0; i < 2; i++) {
+		out[i] = (Perfil){ .id = (uint64_t)i + 1 };
+		strcpy(out[i].name, names[i]);
+	}
+	return 2;
+}
+uint64_t perfis_escolhido(void) { return fake_chosen; }
+void perfis_escolhe(uint64_t id) { fake_chosen = id; }
+bool perfis_janela(int which, uint64_t id) { (void)which; (void)id; return false; }
+
+uint64_t casa_jogo_aberto(void) { return 0; }
+void casa_pede_fim(void) {}
+
+bool system_battery(int *percent, bool *charging)
+{
+	*percent = 82;
+	*charging = true;
+	return true;
+}
