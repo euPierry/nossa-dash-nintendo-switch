@@ -6,7 +6,10 @@
 #include "../nossa-dash/system.h"
 #include "../nossa-dash/work.h"
 
+#include <dirent.h>
 #include <pthread.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <switch.h>
@@ -27,16 +30,18 @@ static volatile bool away;    // o jogo está na frente
 static volatile bool wants_home, wants_close;
 static volatile bool window_open; // uma janela do sistema, ou um homebrew, está por cima da dash
 static bool wants_next, to_start;
+static bool hosting; // o "jogo" aberto é um .nro rodando no lugar dele, com a memória toda
 static u64 game_id;
 
 bool casa_ativa(void) { return appletGetAppletType() == AppletType_SystemApplet; }
 
 bool casa_jogando(void) { return playing; }
 bool casa_na_frente(void) { return away; }
-bool casa_janela(void) { return window_open; }
+bool casa_janela(void) { return window_open || hosting; }
+bool casa_hospedando(void) { return hosting; }
 void casa_pede_home(void) { wants_home = true; }
 void casa_pede_fim(void) { wants_close = true; }
-uint64_t casa_jogo_aberto(void) { return playing ? game_id : 0; }
+uint64_t casa_jogo_aberto(void) { return !playing ? 0 : hosting ? 1 : game_id; }
 
 static void note(const char *what, Result r)
 {
@@ -130,6 +135,8 @@ static void go_to_game(void)
 	away = R_SUCCEEDED(r);
 }
 
+static void host_cleanup(void);
+
 static void game_over(void)
 {
 	// é o Join que descobre por que o jogo fechou
@@ -138,6 +145,10 @@ static void game_over(void)
 	const Result why = serviceDispatch(&game.s, 30); // GetResult, o número por trás do motivo
 	appletApplicationClose(&game);
 	playing = false;
+	if (hosting) {
+		hosting = false;
+		host_cleanup();
+	}
 	xsdk_log_write("casa: %016llX fechou, motivo %d (%x, %04u-%04u)", (unsigned long long)game_id, (int)reason, why, 2000 + R_MODULE(why), R_DESCRIPTION(why));
 	if (why == MAKERESULT(128, 35)) // o sistema nem chegou a abrir
 		porte_avisa("O sistema não deixou este jogo abrir");
@@ -379,7 +390,7 @@ void casa_jogo(u64 id)
 {
 	static u64 asked;
 	static u64 asked_at;
-	if (playing && id == game_id) {
+	if (playing && id == game_id && !hosting) {
 		go_to_game();
 		return;
 	}
@@ -545,6 +556,143 @@ static bool ensure_opener(void)
 	return all;
 }
 
+// ---- um .nro com a memória toda ----
+
+// Como o "segurar R" do Atmosphère: o abridor entra, só enquanto o programa abre, no lugar do código de um jogo instalado.
+// O jogo, o que foi salvo e o cartucho não são tocados. Se algo parar no meio, a próxima partida da dash tira.
+#define HOSTED "game:\\hospede.txt"
+#define PLACEHOLDER 0x0100000000ABCDE0ull
+
+static const u8 opener_app[] = {
+#embed "aplicativo.nsp"
+};
+
+static void host_paths(u64 id, char *folder, char *file, char *before, size_t size)
+{
+	snprintf(folder, size, "hdd:\\atmosphere\\contents\\%016llX", (unsigned long long)id);
+	snprintf(file, size, "%s\\exefs.nsp", folder);
+	snprintf(before, size, "%s\\exefs-antes.nsp", folder);
+}
+
+static void host_cleanup(void)
+{
+	unsigned long long id = 0;
+	FILE *f = fopen(HOSTED, "r");
+	if (!f)
+		return;
+	const bool said = fscanf(f, "%llx", &id) == 1;
+	fclose(f);
+	char folder[96], file[128], before[128];
+	host_paths(id, folder, file, before, sizeof file);
+	struct stat st;
+	if (said) {
+		remove(file);
+		if (stat(before, &st) == 0)
+			rename(before, file);
+		rmdir(folder); // só sai se ficou vazia
+	}
+	if (!said || stat(file, &st) != 0 || stat(before, &st) != 0)
+		remove(HOSTED);
+}
+
+static bool host_install(u64 id)
+{
+	u8 *copy = malloc(sizeof opener_app);
+	if (!copy)
+		return false;
+	memcpy(copy, opener_app, sizeof opener_app);
+	const u64 mine = PLACEHOLDER;
+	int put = 0;
+	for (size_t i = 0; i + 8 <= sizeof opener_app; i++)
+		if (!memcmp(copy + i, &mine, 8)) {
+			memcpy(copy + i, &id, 8);
+			put++;
+			i += 7;
+		}
+	char folder[96], file[128], before[128];
+	host_paths(id, folder, file, before, sizeof file);
+	mkdir("hdd:\\atmosphere\\contents", 0777);
+	mkdir(folder, 0777);
+	// o caderno vem antes: se a luz cair, ele diz o que desfazer
+	FILE *f = fopen(HOSTED, "w");
+	bool ok = put && f && fprintf(f, "%016llx\n", (unsigned long long)id) > 0;
+	ok = f && fclose(f) == 0 && ok;
+	struct stat st;
+	if (ok && stat(file, &st) == 0)
+		ok = stat(before, &st) != 0 && rename(file, before) == 0;
+	f = ok ? fopen(file, "wb") : NULL;
+	ok = f && fwrite(copy, 1, sizeof opener_app, f) == sizeof opener_app;
+	ok = f && fclose(f) == 0 && ok;
+	free(copy);
+	if (!ok)
+		host_cleanup();
+	return ok;
+}
+
+// O primeiro jogo instalado que o sistema deixa abrir.
+static u64 find_host(void)
+{
+	NsApplicationRecord records[32];
+	s32 n = 0, at = 0;
+	while (R_SUCCEEDED(nsListApplicationRecord(records, 32, at, &n)) && n > 0) {
+		for (int i = 0; i < n; i++)
+			if (R_SUCCEEDED(nsCheckApplicationLaunchVersion(records[i].application_id)))
+				return records[i].application_id;
+		at += n;
+	}
+	return 0;
+}
+
+// Pede a memória toda quem vem com bibliotecas ao lado (os carregadores de jogos de Android) ou um memoria.txt.
+static bool needs_memory(const char *path)
+{
+	char folder[512];
+	snprintf(folder, sizeof folder, "%s", path);
+	char *cut = strrchr(folder, '\\');
+	if (!cut)
+		return false;
+	*cut = 0;
+	const char *name = strrchr(folder, '\\');
+	if (!name || !strcasecmp(name + 1, "switch"))
+		return false;
+	DIR *d = opendir(folder);
+	bool yes = false;
+	for (struct dirent *e; d && !yes && (e = readdir(d)) != NULL;) {
+		const size_t len = strlen(e->d_name);
+		yes = !strcasecmp(e->d_name, "lib") || !strcasecmp(e->d_name, "memoria.txt") || (len > 3 && !strcasecmp(e->d_name + len - 3, ".so"));
+	}
+	if (d)
+		closedir(d);
+	return yes;
+}
+
+// Com o pedido já gravado. false: não deu, e o pedido continua lá para o jeito comum.
+static bool start_hosted(void)
+{
+	const u64 id = find_host();
+	if (!id || !host_install(id)) {
+		xsdk_log_write("casa: sem onde abrir com a memoria toda");
+		return false;
+	}
+	nsTouchApplication(id);
+	AppletApplication next;
+	const Result r = appletCreateApplication(&next, id);
+	note("abrir com a memoria toda", r);
+	hosting = true;
+	if (R_FAILED(r) || !start(&next, id)) {
+		hosting = false;
+		host_cleanup();
+		return false;
+	}
+	// o abridor apaga o pedido assim que entra; daí o jogo volta a ser o jogo
+	struct stat st;
+	for (int i = 0; i < 200 && stat(ASK, &st) == 0; i++)
+		svcSleepThread(50000000);
+	xsdk_log_write("casa: programa %s", stat(ASK, &st) != 0 ? "entrou" : "nao entrou em 10 s");
+	host_cleanup();
+	return true;
+}
+
 void casa_programa(const char *path)
 {
 	struct stat st;
@@ -574,6 +722,13 @@ void casa_programa(const char *path)
 		return;
 	}
 	xsdk_log_write("casa: abrir %s", path);
+	if (needs_memory(path)) {
+		if (start_hosted())
+			return;
+		porte_avisa("Para este programa é preciso ter um jogo instalado");
+		remove(ASK);
+		return;
+	}
 	const Result r = open_window(AppletId_LibraryAppletShop, 0x10000, NULL, 0, NULL, 0);
 	unsigned result = 0;
 	f = fopen(ANSWER, "rb");
@@ -659,6 +814,7 @@ bool casa_energia(bool restart)
 void casa_partida(PadState *pad)
 {
 	note("regras de descanso", appletLoadAndApplyIdlePolicySettings());
+	host_cleanup();
 	int tries = 0;
 	FILE *f = fopen(TRIES, "r");
 	if (f) {

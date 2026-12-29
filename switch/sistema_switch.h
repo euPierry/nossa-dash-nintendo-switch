@@ -28,6 +28,7 @@ bool casa_energia(bool restart);
 // para as outras threads
 bool casa_jogando(void);   // há um jogo aberto, na frente ou em pausa
 bool casa_na_frente(void); // o jogo está na frente
+bool casa_hospedando(void); // um .nro aberto no lugar de um jogo
 bool casa_janela(void);    // um homebrew ou outra janela por cima da dash
 void casa_pede_home(void);
 void casa_pede_fim(void);  // fecha o jogo

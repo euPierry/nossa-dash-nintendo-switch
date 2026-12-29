@@ -8,8 +8,15 @@
 #define ASK "/nossa-dash/abrir.txt"
 enum { PAGE = 0x1000, MAX_TEXT = 0x800 };
 
+// Com NO_APLICATIVO ele roda no lugar de um jogo instalado e o programa fica com a memória de um jogo (casa_switch.c).
+#ifdef NO_APLICATIVO
+#define MY_TYPE AppletType_Application
+#else
+#define MY_TYPE AppletType_LibraryApplet
+#endif
+
 // o mínimo: a memória toda é do programa que vai abrir
-u32 __nx_applet_type = AppletType_LibraryApplet;
+u32 __nx_applet_type = MY_TYPE;
 u32 __nx_applet_exit_mode = 1;
 u32 __nx_fs_num_sessions = 1;
 u32 __nx_fsdev_direntry_cache_size = 1;
@@ -196,7 +203,7 @@ static Result run_program(FsFileSystem *sd)
 	const ConfigEntry config[] = {
 		{ EntryType_MainThreadHandle, 0, { envGetMainThreadHandle(), 0 } },
 		{ EntryType_ProcessHandle, 0, { self, 0 } },
-		{ EntryType_AppletType, 0, { AppletType_LibraryApplet, 0 } },
+		{ EntryType_AppletType, 0, { MY_TYPE, 0 } },
 		{ EntryType_OverrideHeap, EntryFlag_IsMandatory, { (u64)heap + all, heap_size - all } },
 		{ EntryType_Argv, 0, { 0, (u64)argv } },
 		{ EntryType_NextLoadPath, 0, { (u64)next_path, (u64)next_argv } },

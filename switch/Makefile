@@ -51,7 +51,20 @@ $(BUILD)/abridor-%.nsp: $(BUILD)/abridor.elf abridor/abridor.json
 	npdmtool $(BUILD)/abridor-$*.json $(BUILD)/abridor-$*/main.npdm
 	build_pfs0 $(BUILD)/abridor-$* $@
 
-$(BUILD)/casa_switch.o: $(BUILD)/abridor-010000000000100B.nsp $(BUILD)/abridor-0100000000001042.nsp
+# o que entra no lugar de um jogo, para o programa ter a memória toda; o número do jogo é posto na hora
+$(BUILD)/abridor-app.o: abridor/abridor.c | $(BUILD)
+	$(CC) $(CFLAGS) -DNO_APLICATIVO -c $< -o $@
+
+$(BUILD)/abridor-app.elf: $(BUILD)/abridor-app.o
+	$(CC) $(LDFLAGS) $^ -lnx -lm -o $@
+
+$(BUILD)/aplicativo.nsp: $(BUILD)/abridor-app.elf abridor/aplicativo.json
+	mkdir -p $(BUILD)/aplicativo
+	elf2nso $< $(BUILD)/aplicativo/main
+	npdmtool abridor/aplicativo.json $(BUILD)/aplicativo/main.npdm
+	build_pfs0 $(BUILD)/aplicativo $@
+
+$(BUILD)/casa_switch.o: $(BUILD)/aplicativo.nsp $(BUILD)/abridor-010000000000100B.nsp $(BUILD)/abridor-0100000000001042.nsp
 $(BUILD)/ports.o: $(DASH)/frases.txt
 
 $(BUILD)/tela_switch.o: $(BUILD)/tela_vert.dksh $(BUILD)/tela_frag.dksh
