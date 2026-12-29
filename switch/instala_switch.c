@@ -4,6 +4,8 @@
 #include "porte.h"
 #include "sistema_switch.h"
 #include "instala_nsp.h"
+#include "ncz.h"
+#include "web.h"
 #include "../nossa-dash/work.h"
 
 #include <pthread.h>
@@ -13,7 +15,7 @@
 #define STORAGE NcmStorageId_SdCard
 enum { PART = 0x100000, CNMT_MAX = 0x10000 };
 
-static char file[600], said[160];
+static char file[WEB_URL], said[160];
 static volatile bool busy, fresh;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -48,34 +50,64 @@ typedef struct {
 	int added_count;
 } Job;
 
+// o contador do AES-CTR: 8 bytes do arquivo e a posição (em blocos de 16) do byte dentro do .nca
+static void ncz_crypt(const uint8_t key[16], const uint8_t counter[8], uint64_t at, uint8_t *data, size_t n)
+{
+	u8 iv[16], skip[16] = { 0 };
+	memcpy(iv, counter, 8);
+	const u64 block = __builtin_bswap64(at >> 4);
+	memcpy(iv + 8, &block, 8);
+	Aes128CtrContext aes;
+	aes128CtrContextCreate(&aes, key, iv);
+	aes128CtrCrypt(&aes, skip, skip, (size_t)(at & 15));
+	aes128CtrCrypt(&aes, data, data, n);
+}
+
 // Grava um conteúdo. hash == NULL só para a ficha, cujo nome é o começo da própria soma.
 static const char *put(Job *j, const NspFile *from, const NcmContentId *id, const u8 *hash)
 {
+	static Ncz ncz;
 	bool have = false;
 	if (R_SUCCEEDED(ncmContentStorageHas(&j->storage, &have, id)) && have) {
 		j->done += from->size;
 		return NULL;
 	}
+	const bool packed = nsp_ends(from->name, ".ncz");
+	u64 size = from->size;
+	const u64 before = j->done;
+	if (packed) {
+		if (!ncz_open(&ncz, j->in, from->at, from->size, ncz_crypt) || !ncz_start(&ncz, from->at, from->size)) {
+			ncz_close(&ncz);
+			return "Não consegui ler este conteúdo comprimido (.ncz)";
+		}
+		size = ncz.size;
+	}
 	NcmPlaceHolderId hold;
-	if (R_FAILED(ncmContentStorageGeneratePlaceHolderId(&j->storage, &hold)) || fseeko(j->in, (off_t)from->at, SEEK_SET))
+	if (R_FAILED(ncmContentStorageGeneratePlaceHolderId(&j->storage, &hold)) || (!packed && fseeko(j->in, (off_t)from->at, SEEK_SET))) {
+		if (packed)
+			ncz_close(&ncz);
 		return "Não consegui começar a gravar";
-	if (R_FAILED(ncmContentStorageCreatePlaceHolder(&j->storage, id, &hold, (s64)from->size)))
+	}
+	if (R_FAILED(ncmContentStorageCreatePlaceHolder(&j->storage, id, &hold, (s64)size))) {
+		if (packed)
+			ncz_close(&ncz);
 		return "Não há espaço no cartão";
+	}
 	Sha256Context sha;
 	sha256ContextCreate(&sha);
 	const char *why = NULL;
-	for (u64 at = 0; !why && at < from->size;) {
-		const size_t n = from->size - at < PART ? (size_t)(from->size - at) : PART;
+	for (u64 at = 0; !why && at < size;) {
+		const size_t n = size - at < PART ? (size_t)(size - at) : PART;
 		if (work_closing())
 			why = "A instalação parou porque a dash ia sair";
-		else if (fread(j->part, 1, n, j->in) != n)
+		else if ((packed ? ncz_read(&ncz, from->at, from->size, j->part, n) : fread(j->part, 1, n, j->in)) != n)
 			why = "Não consegui ler o arquivo";
 		else if (R_FAILED(ncmContentStorageWritePlaceHolder(&j->storage, &hold, at, j->part, n)))
 			why = "Não consegui gravar. Veja o espaço no cartão";
 		else {
 			sha256ContextUpdate(&sha, j->part, n);
 			at += n;
-			j->done += n;
+			j->done = before + (u64)((double)from->size * at / size);
 			const int percent = (int)(j->done * 100 / (j->total ? j->total : 1));
 			if (percent >= j->shown + 5) {
 				j->shown = percent;
@@ -83,6 +115,8 @@ static const char *put(Job *j, const NspFile *from, const NcmContentId *id, cons
 			}
 		}
 	}
+	if (packed)
+		ncz_close(&ncz);
 	u8 sum[SHA256_HASH_SIZE];
 	sha256ContextGetHash(&sha, sum);
 	if (!why && (hash ? memcmp(sum, hash, sizeof sum) : memcmp(sum, id->c, sizeof id->c)))
@@ -229,8 +263,8 @@ static const char *install_title(Job *j, const NspFile *files, int count, const 
 		u8 id[16];
 		while (k < count && !(nsp_id(files[k].name, id) && !memcmp(id, info.content_id.c, 16)))
 			k++;
-		if (k == count || !nsp_ends(files[k].name, ".nca"))
-			return "Falta um conteúdo dentro do .nsp (.nsz e .ncz não são aceitos)";
+		if (k == count || !(nsp_ends(files[k].name, ".nca") || nsp_ends(files[k].name, ".ncz")))
+			return "Falta um conteúdo dentro do arquivo";
 		why = put(j, &files[k], &info.content_id, one);
 		if (why)
 			return why;
@@ -264,9 +298,7 @@ static const char *install(Job *j)
 		return "Este arquivo não é um .nsp inteiro";
 	int metas = 0;
 	for (int i = 0; i < count; i++) {
-		if (nsp_ends(files[i].name, ".ncz"))
-			return "Este é um .nsz (comprimido), que a dash não instala";
-		if (nsp_ends(files[i].name, ".nca"))
+		if (nsp_ends(files[i].name, ".nca") || nsp_ends(files[i].name, ".ncz"))
 			j->total += files[i].size;
 		metas += nsp_ends(files[i].name, ".cnmt.nca");
 	}
@@ -290,7 +322,9 @@ static void *run(void *unused)
 	const char *why = "Não consegui abrir o arquivo";
 	bool ncm = false, storage = false, db = false;
 	if (ok) {
-		j.in = fopen(file, "rb");
+		j.in = strncasecmp(file, "http://", 7) ? fopen(file, "rb") : web_file(file);
+		if (j.in)
+			setvbuf(j.in, NULL, _IOFBF, 0x40000);
 		j.part = malloc(PART);
 	}
 	if (j.in && j.part) {
@@ -334,7 +368,7 @@ bool instala_comecar(const char *path)
 		return false;
 	busy = true;
 	snprintf(file, sizeof file, "%s", path);
-	xsdk_log_write("instalar: %s", path);
+	xsdk_log_write("instalar: %s", path + (strlen(path) > 120 ? strlen(path) - 120 : 0));
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
 	pthread_attr_setstacksize(&attr, 0x20000);

@@ -98,11 +98,14 @@ static char typed[256];
 static size_t typed_max = 63; // nome de jogo: 63; mensagem do chat: mais
 static int key_x, key_y;
 static bool key_upper;
+static bool key_slash; // num endereço, a tecla "&" vira "/"
 
 static const char *key_text(int row, int column)
 {
 	static char out[4];
 	const char *k = key_caps[row][column];
+	if (key_slash && k[0] == '&')
+		k = "/";
 	snprintf(out, sizeof out, "%s", k);
 	if (key_upper && k[0] >= 'a' && k[0] <= 'z')
 		out[0] = (char)(k[0] - 32);
@@ -114,6 +117,7 @@ static const char *key_text(int row, int column)
 static void key_open(const char *text)
 {
 	typed_max = 63;
+	key_slash = false;
 	snprintf(typed, typed_max + 1, "%s", text);
 	key_x = key_y = 0;
 	key_upper = !typed[0];

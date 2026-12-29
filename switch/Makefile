@@ -14,10 +14,10 @@ OBJETOS  := $(addprefix $(BUILD)/,$(notdir $(FONTES:.c=.o)))
 VPATH    := $(DASH) . abridor
 
 ARCH     := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
-CFLAGS   := -std=gnu23 -O2 -g -Wall -Wextra -Wframe-larger-than=60000 -Wno-unused-function -Wno-format-truncation -ffunction-sections -fdata-sections $(ARCH) \
+CFLAGS   := -std=gnu23 -O2 -g -Wall -Wextra -Wframe-larger-than=60000 -Wno-unused-function -Wno-format-truncation -ffunction-sections -fdata-sections $(ARCH) -I$(DEVKITPRO)/portlibs/switch/include \
             -D__SWITCH__ -D_GNU_SOURCE= -DNOSSA_SWITCH -DNOSSA_VERSAO='"$(VERSAO)"' -include caminho.h -Iinc -I. -I$(DASH) -I$(LIBNX)/include -I$(DEVKITPRO)/portlibs/switch/include --embed-dir=$(BUILD) --embed-dir=$(DASH)
 LDFLAGS  := -specs=$(LIBNX)/switch.specs -g $(ARCH) -Wl,--gc-sections -L$(LIBNX)/lib -L$(DEVKITPRO)/portlibs/switch/lib
-LIBS     := -lmbedtls -lmbedx509 -lmbedcrypto -lz -ldeko3dd -lnx -lm
+LIBS     := -lzstd -lmbedtls -lmbedx509 -lmbedcrypto -lz -ldeko3dd -lnx -lm
 
 all: nossa-dash.nro menu.nsp
 

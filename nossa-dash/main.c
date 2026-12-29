@@ -1165,6 +1165,7 @@ enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_APPS, TAB_THEMES, TAB_MINE, SHOP_T
 #ifdef NOSSA_SWITCH
 #include "jogos.inc"
 #include "saves.inc"
+#include "rede.inc"
 #endif
 
 static void edit_choice(int item)
@@ -1217,6 +1218,13 @@ static void input_keys(uint16_t pressed, int dx, int dy)
 		key_upper = !key_upper;
 	if (pressed & INPUT_GAMEPAD_B)
 		view = under;
+#ifdef NOSSA_SWITCH
+	if ((pressed & INPUT_GAMEPAD_START) && keys_for == KEYS_NET) {
+		view = under;
+		net_named();
+		return;
+	}
+#endif
 	if ((pressed & INPUT_GAMEPAD_START) && keys_for == KEYS_FILE) {
 		view = under;
 		file_named();
@@ -1824,6 +1832,9 @@ static void act(const Row *r)
 	case DO_SAVES:
 		saves_open();
 		break;
+	case DO_NET_INSTALL:
+		net_open();
+		break;
 #endif
 	case DO_FILES:
 		pick = 0;
@@ -2413,6 +2424,8 @@ static void input(uint16_t pressed)
 		input_installed(pressed, dx, dy);
 	else if (view == SAVES)
 		input_saves(pressed, dx, dy);
+	else if (view == NETINSTALL)
+		input_net(pressed, dx, dy);
 #endif
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
@@ -2483,6 +2496,8 @@ static void draw(void)
 		draw_installed();
 	else if (back == SAVES)
 		draw_saves();
+	else if (back == NETINSTALL)
+		draw_net();
 #endif
 	else if (back == SHOP)
 		draw_shop();
@@ -2721,6 +2736,7 @@ int main(void)
 #ifdef NOSSA_SWITCH
 		jogo_check();
 		save_check();
+		net_check();
 #endif
 
 		const char *run = ftp_run_wanted();
