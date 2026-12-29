@@ -1,0 +1,8 @@
+sys-clk 2.0.2, do RetroNX (natinusala, p-sam, m4xw e colaboradores): https://github.com/retronx-team/sys-clk
+Vai no pacote sem alteração nenhuma.
+
+"THE BEER-WARE LICENSE" (Revision 42):
+<p-sam@d3vs.net>, <natinusala@gmail.com>, <m4x@m4xw.net>
+wrote this file. As long as you retain this notice you can do whatever you want
+with this stuff. If we meet some day, and you think this stuff is worth it, you
+can buy us a beer in return.

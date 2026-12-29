@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Desenha no PC as telas da dash do Switch e guarda as imagens. Precisa do gcc (ou clang) e do Pillow.
 uso: rodar.py <pasta de saída> [estilo...]
-Os jogos são inventados e as capas, desenhadas aqui."""
+Os jogos são inventados e as capas, desenhadas aqui. Com PORTE_CAPAS=<pasta>, os jogos vêm dela: um jogos.json com
+[["Nome do jogo", "capa.jpg"], ...]. As capas de verdade não vão para o repositório."""
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -83,14 +84,17 @@ def roda(t, dash, saida, e, estilo):
     casa = t / estilo / 'casa'
     pasta = casa / 'nossa-dash'
     linhas = []
-    for i, nome in enumerate(JOGOS):
+    proprias = os.environ.get('PORTE_CAPAS')
+    jogos = json.loads((Path(proprias) / 'jogos.json').read_text()) if proprias else [(n, None) for n in JOGOS]
+    for i, (nome, arquivo) in enumerate(jogos):
         (pasta / 'jogos' / f'{i:016X}').mkdir(parents=True)
-        capa(i).save(pasta / 'jogos' / f'{i:016X}' / 'cover.jpg', quality=92)
+        im = Image.open(Path(proprias) / arquivo).convert('RGB') if arquivo else capa(i)
+        im.save(pasta / 'jogos' / f'{i:016X}' / 'cover.jpg', quality=92)
         linhas.append(f'J {i:016X}|{nome}')
     linhas.append('P hdd:\\switch\\arquivos.nro|Arquivos do SD')
     (casa / 'jogos.txt').write_text('\n'.join(linhas) + '\n')
     (pasta / 'primeira-vez.txt').write_text('feito\n')
-    (pasta / 'dados.txt').write_text(f'E {e}\nI 1FF\nK 0\n')
+    (pasta / 'dados.txt').write_text(f'E {e}\nI 1FF\nK 0\n' + ''.join(f'R nx:\\{i:016X}\\jogo\n' for i in range(6) if proprias))
     # depois da procura: início, biblioteca (R troca de área) e configurações (menu)
     roteiro = casa / 'roteiro.txt'
     # neste estilo a loja é o primeiro botão da barra; nos outros, o quarto do menu

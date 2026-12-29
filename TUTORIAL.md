@@ -13,12 +13,12 @@ A Nossa Dash entra no lugar do menu HOME do Switch. Ela não desbloqueia nada: o
 ## Instalar
 
 1. Baixe o `NossaDash-Switch.zip` na [última versão](https://github.com/euPierry/nossa-dash-nintendo-switch/releases/latest).
-2. Antes de mexer, guarde uma cópia da pasta `atmosphere` do cartão.
-3. Copie as pastas `switch`, `nossa-dash` e `atmosphere` do zip para a raiz do cartão. Aceite juntar com as que já existem.
-   Se você já tem um `atmosphere/hosts/emummc.txt` seu, não troque: junte as linhas.
-4. Ligue o Switch na emuMMC e abra o menu de homebrew (segure **R** enquanto abre um jogo).
-5. Abra a **Nossa Dash** e veja se a tela e os seus jogos aparecem certos.
-6. Vá em **Configurações > Inicialização** e ligue **Abrir ao ligar**. O Switch reinicia já na dash.
+2. Com o Switch desligado, ponha o cartão no computador e **extraia o zip na raiz do cartão**, aceitando juntar as pastas.
+3. Devolva o cartão e ligue na emuMMC. A dash já abre no lugar do menu HOME, com o menu rápido.
+
+Não precisa baixar mais nada. A pasta `atmosphere` do zip não é o Atmosphère: é só onde o Switch procura a dash, o menu
+rápido e a lista que bloqueia os servidores da Nintendo na emuMMC. Se você já usa outro menu HOME (como o uLaunch) ou já
+tem um `atmosphere/hosts/emummc.txt` seu, guarde uma cópia antes: o zip grava por cima.
 
 ## Usar
 
@@ -41,26 +41,36 @@ Em **Configurações > Rede e FTP** aparecem o endereço do Switch, o usuário e
 No computador, abra um programa de FTP (como o FileZilla), porta **2121**, sem criptografia. Use só na rede de casa.
 O FTP desliga enquanto um jogo está na tela. Para trocar a senha, edite `nossa-dash/ftp.cfg` e abra a dash de novo.
 
-**Problema conhecido:** há um relato de o console congelar durante uma transferência grande. Ainda não repetimos a falha
-(1 GB nos dois sentidos passou). Se acontecer, segure o botão de energia por 12 segundos, ligue de novo e reenvie o arquivo.
-Para arquivos muito grandes, é mais seguro copiar direto no cartão pelo computador.
+**Arquivos de mais de 4 GB:** pode mandar normalmente. Num cartão FAT32 a dash divide o arquivo sozinha, do jeito que o
+próprio Switch faz. No Switch ele aparece como um arquivo só; no computador, com o cartão na mão, aparece como uma pasta
+com as partes `00`, `01`... Não mexa nas partes.
 
-## Menu rápido (opcional)
+## Problema conhecido: o console pode congelar em envio grande
 
-Troca o menu que aparece ao **segurar HOME** por um no estilo da dash, com brilho, volume, desempenho na tela e fechar jogo.
-É a parte mais arriscada: ele substitui um pedaço do sistema, e uma versão antiga já travou o console.
-Ele não mostra as notificações nem o aviso de bateria fraca do menu original.
+Passando um arquivo grande pelo FTP (a partir de uns 3 GB), o console **já congelou por completo**, sem responder a nada.
+**Ainda não está resolvido.** Se acontecer, segure o botão de energia por 12 segundos, ligue de novo e reenvie o arquivo.
+Para arquivos grandes, o mais seguro é copiar direto no cartão pelo computador.
 
-- **Instalar:** copie a pasta `atmosphere` de dentro de `opcional-menu-rapido` para a raiz do cartão e reinicie.
+## Menu rápido
+
+Segurar **HOME** abre o menu no estilo da dash, com brilho, volume, desempenho na tela e fechar jogo.
+É a parte mais arriscada: ele substitui um pedaço do sistema, só foi testado no sistema 23.5.0 e uma versão antiga já
+travou o console. Se não ficar de pé em duas partidas seguidas, ele se desliga sozinho. Não mostra as notificações nem o
+aviso de bateria fraca do menu original.
+
 - **Tirar:** apague a pasta `atmosphere/contents/010000000000100C` e reinicie.
-- Os ajustes de relógio e o FPS na tela só funcionam se você já tiver o sys-clk e o SaltyNX instalados.
+- **Mudar o relógio do processador:** já vem no zip, com o [sys-clk](https://github.com/retronx-team/sys-clk) 2.0.2.
+- **FPS e resolução na tela:** precisam do SaltyNX, que não vai no zip porque o projeto não publica uma licença que deixe
+  redistribuir. Baixe o zip na [página de versões dele](https://github.com/masagrator/SaltyNX/releases) e extraia na raiz
+  do cartão, como fez com a dash.
 
 ## Voltar ao menu original
 
 - Pela dash: **Configurações > Inicialização > Menu da Nintendo**.
 - Segurando **L** logo que o console ligar.
 - Se a dash falhar três vezes seguidas ao ligar, o menu original volta sozinho.
-- Pelo computador: apague `atmosphere/contents/0100000000001000/exefs.nsp` do cartão.
+- Pelo computador: apague `atmosphere/contents/0100000000001000/exefs.nsp` do cartão. Em um sistema muito diferente do
+  testado a dash pode nem abrir, e esse é o caminho.
 
 ## Se algo der errado
 

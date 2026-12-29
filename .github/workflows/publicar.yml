@@ -78,4 +78,4 @@ jobs:
           path: pacote
       - run: |
           gh release create "v$VERSAO" --target "$GITHUB_SHA" --title "Nossa Dash Nintendo Switch $VERSAO" \
-            --notes "Baixe NossaDash-Switch.zip e siga o [tutorial](https://github.com/$GH_REPO/blob/main/TUTORIAL.md). Versão de teste." pacote/*
+            --notes "Baixe NossaDash-Switch.zip e siga o [tutorial](https://github.com/$GH_REPO/blob/main/TUTORIAL.md). Versão de teste. Problema conhecido e ainda não resolvido: o console pode congelar em envios grandes pelo FTP." pacote/*

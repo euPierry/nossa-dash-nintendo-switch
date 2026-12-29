@@ -27,6 +27,9 @@
 
 #ifdef NOSSA_SWITCH
 #include "../switch/rede.h"
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 // nome de jogo no cartão passa fácil de 60 letras
 enum { PORT = 2121, PATH_MAX_ = 560, NAME_MAX_ = 255, JOIN_MAX = 500, LINE_MAX_ = 1024, BLOCK = 256 * 1024, MAX_CLIENTS = 8 };
 #else
@@ -297,6 +300,117 @@ static bool to_file(void *context, const uint8_t *from, size_t size)
 	return fwrite(from, 1, size, context) == size;
 }
 
+#ifdef NOSSA_SWITCH
+// Cartão em FAT32 não guarda arquivo de 4 GB ou mais, e insistir na escrita travava o console. O sistema do Switch tem
+// o "arquivo concatenado": uma pasta com o atributo de arquivo, com partes 00, 01..., que ele e os homebrews leem como um
+// arquivo só. A dash começa gravando um arquivo comum e, ao chegar no tamanho de uma parte, transforma em concatenado.
+#define PART 0xFFFF0000ll // o tamanho de cada parte, o mesmo que o sistema usa
+enum { SLICE = 128 * 1024 };
+
+typedef struct {
+	FILE *f;
+	const char *path;
+	long long at; // tamanho que o arquivo já tem
+	bool whole;   // não precisa mais olhar o tamanho: cartão exFAT, ou já concatenado
+	bool failed_big;
+} Upload;
+
+#ifdef __SWITCH__
+// Só dá para saber o formato do cartão tentando criar um arquivo grande: o FAT32 recusa na hora.
+static bool card_takes_big_files(void)
+{
+	const char *const probe = "hdd:\\nossa-dash\\teste-4gb.tmp";
+	remove(probe);
+	const bool ok = R_SUCCEEDED(fsdevCreateFile(porte_caminho(probe), (size_t)PART + 0x20000, 0));
+	remove(probe);
+	return ok;
+}
+
+static bool is_concatenated(const char *path)
+{
+	char part[PATH_MAX_ + 4];
+	struct stat st;
+	snprintf(part, sizeof part, "%s\\00", path);
+	return stat(part, &st) == 0;
+}
+
+// O arquivo (com exatamente uma parte cheia) vira a parte 00 de uma pasta marcada como arquivo.
+static bool concatenate(const char *path)
+{
+	char aside[PATH_MAX_ + 8], part[PATH_MAX_ + 4];
+	snprintf(aside, sizeof aside, "%s.parte", path);
+	snprintf(part, sizeof part, "%s\\00", path);
+	if (rename(path, aside) != 0)
+		return false;
+	if (mkdir(path, 0777) != 0 || rename(aside, part) != 0) {
+		rmdir(path);
+		rename(aside, path);
+		return false;
+	}
+	const char *native = strchr(porte_caminho(path), ':');
+	return native && R_SUCCEEDED(fsFsSetConcatenationFileAttribute(fsdevGetDeviceFileSystem("sdmc"), native + 1));
+}
+#else
+static bool card_takes_big_files(void) { return true; }
+static bool is_concatenated(const char *path) { (void)path; return false; }
+static bool concatenate(const char *path) { (void)path; return false; }
+#endif
+
+static bool to_card(void *context, const uint8_t *from, size_t size)
+{
+	Upload *u = context;
+	// a cada 256 MB a velocidade fica no registro: é o que diz se um envio grande parou ou só ficou lento
+	static uint32_t mark;
+	static long long mark_at;
+	const uint32_t now = seconds_now();
+	if (!mark || u->at < mark_at) {
+		mark = now;
+		mark_at = u->at;
+	} else if (u->at - mark_at >= 256 << 20) {
+		xsdk_log_write("ftp: %u MB gravados, %u KB/s no ultimo trecho", (unsigned)(u->at >> 20),
+			(unsigned)((u->at - mark_at) / 1024 / (now > mark ? now - mark : 1)));
+		mark = now;
+		mark_at = u->at;
+	}
+	if (!u->whole && u->at + (long long)size > PART) {
+		if (card_takes_big_files()) {
+			u->whole = true;
+		} else {
+			// enche a primeira parte até a borda, transforma e continua no mesmo arquivo
+			const size_t first = u->at < PART ? (size_t)(PART - u->at) : 0;
+			bool ok = u->at <= PART && (!first || to_file(u->f, from, first));
+			ok = ok && fclose(u->f) == 0;
+			if (ok) {
+				u->f = NULL;
+				ok = concatenate(u->path) && (u->f = fopen(u->path, "ab")) != NULL;
+			}
+			if (!ok) {
+				u->failed_big = true;
+				xsdk_log_write("ftp: nao consegui dividir o arquivo grande");
+				return false;
+			}
+			setvbuf(u->f, NULL, _IONBF, 0);
+			xsdk_log_write("ftp: passou de 4 GB, gravando como arquivo concatenado");
+			u->whole = true;
+			u->at = PART;
+			from += first;
+			size -= first;
+		}
+	}
+	u->at += (long long)size;
+	// Em pedaços, com uma folga entre eles: o cartão é o mesmo do sistema, e um envio grande não pode tomá-lo sozinho.
+	// Houve console congelado em envio grande; isto é um cuidado, ainda não provado que resolve.
+	for (size_t done = 0; done < size;) {
+		const size_t n = size - done < SLICE ? size - done : SLICE;
+		if (!to_file(u->f, from + done, n))
+			return false;
+		done += n;
+		nanosleep(&(struct timespec){ .tv_nsec = 3000000 }, NULL);
+	}
+	return true;
+}
+#endif
+
 static volatile bool ftp_enabled = true;
 
 void ftp_set_enabled(bool enabled)
@@ -485,6 +599,7 @@ static void session(int fd)
 				reply(fd, "425 use PASV");
 			} else {
 				reply(fd, "150 indo");
+				bool too_big = false;
 				const int data = accept(passive, NULL, NULL);
 				bool ok = data >= 0;
 #ifdef NOSSA_SWITCH
@@ -500,7 +615,16 @@ static void session(int fd)
 					set_timeout(data, 30);
 					setvbuf(f, NULL, _IONBF, 0);
 					int from = data;
+#ifdef NOSSA_SWITCH
+					struct stat had;
+					Upload up = { .f = f, .path = path, .at = (append || from_byte > 0) && stat(path, &had) == 0 ? (long long)had.st_size : 0 };
+					up.whole = is_concatenated(path);
+					ok = pipe_copy(from_socket, &from, to_card, &up, &work_stop);
+					f = up.f; // pode ter sido fechado e reaberto
+					too_big = up.failed_big;
+#else
 					ok = pipe_copy(from_socket, &from, to_file, f, &work_stop);
+#endif
 				} else if (ok && retrieve) {
 					size_t n;
 					while (ok && !work_closing() && (n = fread(block, 1, BLOCK, f)) > 0)
@@ -527,7 +651,11 @@ static void session(int fd)
 				if (f && fclose(f) != 0)
 					ok = false;
 				f = NULL;
-				reply(fd, ok ? "226 pronto" : "451 falhou");
+				if (too_big) {
+					reply(fd, "552 nao consegui gravar um arquivo de mais de 4 GB no cartao");
+				} else {
+					reply(fd, ok ? "226 pronto" : "451 falhou");
+				}
 			}
 			if (f)
 				fclose(f);

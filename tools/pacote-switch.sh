@@ -9,15 +9,21 @@ grep -aqF "Nossa Dash $version instalada" "$built/nossa-dash.nro" || { echo "::e
 mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/switch" "$stage/nossa-dash" "$stage/atmosphere/hosts"
+# O zip já é o cartão: quem extrai na raiz e reinicia tem a dash no lugar do menu HOME e o menu rápido.
+home="$stage/atmosphere/contents/0100000000001000"
+quick="$stage/atmosphere/contents/010000000000100C"
+mkdir -p "$stage/switch" "$stage/nossa-dash" "$stage/atmosphere/hosts" "$home" "$quick"
 cp "$built/nossa-dash.nro" "$stage/switch/"
+cp "$built/menu.nsp" "$home/exefs.nsp"
+cp "$built/menu-rapido/exefs.nsp" "$quick/"
 cp "$built/menu.nsp" "$root/LICENSE" "$root/LICENCAS.txt" "$root/switch/LICENCAS-SWITCH.txt" "$stage/nossa-dash/"
 cp "$root/TUTORIAL.md" "$stage/nossa-dash/LEIA-ME.txt"
-quick="$stage/opcional-menu-rapido/atmosphere/contents/010000000000100C"
-mkdir -p "$quick"
-cp "$built/menu-rapido/exefs.nsp" "$quick/"
+: > "$stage/nossa-dash/no-lugar.txt" # diz à dash que o exefs.nsp do menu HOME é o dela
 cp "$root/switch/emummc.txt" "$stage/atmosphere/hosts/"
-(cd "$stage" && zip -qr pacote.zip switch nossa-dash atmosphere opcional-menu-rapido) && mv "$stage/pacote.zip" "$out/NossaDash-Switch.zip"
+# sys-clk (mudar o relógio), sem alteração, com o aviso de licença dele
+cp -r "$root/tools/terceiros/sys-clk/atmosphere" "$root/tools/terceiros/sys-clk/config" "$stage/"
+cp "$root/tools/terceiros/sys-clk/LICENCA.txt" "$stage/nossa-dash/LICENCA-sys-clk.txt"
+(cd "$stage" && zip -qr pacote.zip switch nossa-dash atmosphere config) && mv "$stage/pacote.zip" "$out/NossaDash-Switch.zip"
 cp "$built/nossa-dash.nro" "$built/menu.nsp" "$out/"
 sheet() { printf 'versao %s\narquivo %s %s %s\n' "$version" "$1" "$(stat -c %s "$out/$1")" "$(sha256sum "$out/$1" | cut -d' ' -f1)"; }
 sheet nossa-dash.nro > "$out/atualizar-nro.txt"
