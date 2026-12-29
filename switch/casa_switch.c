@@ -58,6 +58,8 @@ static void heard(const char *from, u32 what)
 
 // ---- avisos ----
 
+bool casa_jogando(void);
+
 static void hear(void)
 {
 	AppletStorage storage;
@@ -87,9 +89,13 @@ static void hear(void)
 		case MSG_POWER:
 		case MSG_SLEEP_HOT:
 		case MSG_SLEEP_BATTERY:
-		case MSG_AUTO_SLEEP:
 		case MSG_TV_OFF:
 			note("dormir", appletStartSleepSequence(true));
+			break;
+		case MSG_AUTO_SLEEP:
+			// na dash ele não dorme sozinho: a tela escurece e o FTP continua. Com um jogo aberto, dorme como antes.
+			if (casa_jogando())
+				note("dormir", appletStartSleepSequence(true));
 			break;
 		case MSG_NO_CARD:
 			// a dash vive no cartão: sem ele não há o que mostrar

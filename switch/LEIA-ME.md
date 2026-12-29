@@ -30,6 +30,10 @@ Com o devkitPro (`switch-dev`, `deko3d`, `uam` e `switch-mbedtls`): `make`. Sem 
 `python3 testes/rodar.py telas` (precisa de gcc e Pillow). `testes/toque.py telas` usa a dash só com o dedo, e `testes/loja.py` baixa e instala de uma loja inventada.
 `rodar.py` e `toque.py` aceitam os nomes dos estilos no fim, para testar só alguns.
 
+## Dormir
+
+Com a dash na frente o console não dorme sozinho: a tela só escurece, e o FTP continua respondendo. O botão de energia, a bateria no fim e um jogo aberto parado continuam fazendo dormir.
+
 ## Toque
 
 Cada tela diz onde estão as partes que respondem ao dedo enquanto se desenha, com `touch(...)`. A conta está em `../nossa-dash/toque.inc`.
