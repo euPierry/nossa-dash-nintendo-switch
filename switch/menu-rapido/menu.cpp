@@ -6,9 +6,9 @@
 #include <stdarg.h>
 #include <string.h>
 #include <sys/stat.h>
-#define STB_TRUETYPE_IMPLEMENTATION
-#define STBTT_STATIC
-#include "stb_truetype.h"
+#include <time.h>
+#include <stdlib.h>
+#include "desenho.h"
 #include "SaltyNX.h"
 
 extern "C" {
@@ -23,6 +23,7 @@ extern u64 __nx_vi_layer_id;
 #define PROPRIO "sdmc:/atmosphere/contents/010000000000100C/exefs.nsp"
 
 namespace {
+using namespace desenho;
 
 // ---------------------------------------------------------------- registro e volta automatica
 void anota(const char* fmt, ...) {
@@ -62,16 +63,12 @@ void voltaSeFalhou() {
 }
 
 // ---------------------------------------------------------------- tela
-constexpr int L = 448, A = 720;
 ViDisplay tela;
 ViLayer camada;
 NWindow janela;
 Framebuffer quadro;
-u16* px;
-u32 passo;                  // em pontos
-stbtt_fontinfo fonte;
 
-Result pilha(u32 qual) {
+Result naPilha(u32 qual) {
     const struct { u32 pilha; u64 camada; } in = {qual, camada.layer_id};
     return serviceDispatchIn(viGetSession_IManagerDisplayService(), 6000, in);
 }
@@ -88,63 +85,14 @@ Result abreTela() {
     }
     if (R_SUCCEEDED(rc)) {
         const u32 pilhas[] = {0, 2, 3, 4};               // normal, captura, gravacao, outras
-        for (u32 q : pilhas) pilha(q);
+        for (u32 q : pilhas) naPilha(q);
         rc = viSetLayerSize(&camada, L * 3 / 2, A * 3 / 2);
     }
-    if (R_SUCCEEDED(rc)) rc = viSetLayerPosition(&camada, 1920 - L * 3 / 2, 0);
+    if (R_SUCCEEDED(rc)) rc = viSetLayerPosition(&camada, 1920, 0);
     if (R_SUCCEEDED(rc)) rc = nwindowCreateFromLayer(&janela, &camada);
     if (R_SUCCEEDED(rc)) rc = framebufferCreate(&quadro, &janela, L, A, PIXEL_FORMAT_RGBA_4444, 2);
     if (R_SUCCEEDED(rc)) rc = framebufferMakeLinear(&quadro);
     return rc;
-}
-
-// cor 0xRGBA de 4 bits; mistura pela opacidade a (0..15)
-inline void ponto(int x, int y, u16 cor, int a) {
-    if (x < 0 || y < 0 || x >= L || y >= A || a <= 0) return;
-    u16* p = px + y * passo + x;
-    if (a >= 15) { *p = cor; return; }
-    u16 f = *p, r = 0;
-    for (int d = 0; d < 16; d += 4) {
-        int c = (cor >> d) & 15, b = (f >> d) & 15;
-        int v = d == 12 ? b + (15 - b) * a / 15 : b + (c - b) * a / 15;
-        r |= v << d;
-    }
-    *p = r;
-}
-constexpr u16 rgba(int r, int g, int b, int a) { return r | g << 4 | b << 8 | a << 12; }
-void caixa(int x, int y, int w, int h, u16 cor, int raio = 0) {
-    for (int j = 0; j < h; j++)
-        for (int i = 0; i < w; i++) {
-            int dx = i < raio ? raio - i : (i >= w - raio ? i - (w - raio - 1) : 0);
-            int dy = j < raio ? raio - j : (j >= h - raio ? j - (h - raio - 1) : 0);
-            if (dx * dx + dy * dy > raio * raio) continue;
-            ponto(x + i, y + j, cor, 15);
-        }
-}
-int letra(const char*& s) {
-    unsigned char c = *s++;
-    if (c < 128) return c;
-    int n = c >= 0xE0 ? 2 : 1, v = c & (n == 2 ? 15 : 31);
-    while (n-- && *s) v = v << 6 | (*s++ & 63);
-    return v;
-}
-void texto(int x, int y, int tam, u16 cor, const char* s) {
-    const float e = stbtt_ScaleForPixelHeight(&fonte, tam * 1.25f);
-    static u8 mapa[96 * 96];
-    float cx = x;
-    while (*s) {
-        const int c = letra(s);
-        int av, lsb, x0, y0, x1, y1;
-        stbtt_GetCodepointHMetrics(&fonte, c, &av, &lsb);
-        stbtt_GetCodepointBitmapBox(&fonte, c, e, e, &x0, &y0, &x1, &y1);
-        const int w = x1 - x0, h = y1 - y0;
-        if (w > 0 && h > 0 && w <= 96 && h <= 96) {
-            stbtt_MakeCodepointBitmap(&fonte, mapa, w, h, w, e, e, c);
-            for (int j = 0; j < h; j++)
-                for (int i = 0; i < w; i++) ponto((int)cx + x0 + i, y + y0 + j, cor, mapa[j * w + i] >> 4);
-        }
-        cx += av * e;
-    }
 }
 
 // ---------------------------------------------------------------- o que o menu muda
@@ -247,18 +195,68 @@ void controle(bool meu) {
     deixaControle(true, appletGetAppletResourceUserId());
 }
 
-enum Item { REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, REINICIAR, DESLIGAR };
-const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO};
-const Item ENERGIA[] = {REPOUSO, REINICIAR, DESLIGAR};
-const char* const NOMES[] = {"Modo de repouso", "Brilho automático", "Brilho", "Volume", "Modo avião",
-                             "Desempenho", "Quadros por segundo", "Resolução", "Reiniciar", "Desligar"};
-
 enum { FECHADO, RAPIDO, DE_ENERGIA, SO_VOLUME } aberto = FECHADO;
 int escolhido = 0;
 
+const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR};
+const Item ENERGIA[] = {REPOUSO, REINICIAR, DESLIGAR};
+bool mostra;            // o mostrador de desempenho, com o menu fechado
+
 const Item* lista(int& n) {
     if (aberto == DE_ENERGIA) { n = 3; return ENERGIA; }
-    n = 8; return MENU;
+    n = 9; return MENU;
+}
+void lerAjustes() {
+    FILE* f = fopen(PASTA "/ajustes", "r");
+    int v = 0;
+    if (f) { if (fscanf(f, "mostrador %d", &v) != 1) v = 0; fclose(f); }
+    mostra = v == 1;
+}
+void gravarAjustes() {
+    FILE* f = fopen(PASTA "/ajustes", "w");
+    if (f) { fprintf(f, "mostrador %d\n", mostra); fclose(f); }
+    fsdevCommitDevice("sdmc");
+}
+
+// as cores que a dash esta usando: o estilo (linha E do dados.txt) ou o tema da comunidade (linha S)
+const Tema ESTILOS[] = {
+    {0xFF4FA9E8, 0xFF10243A, 0xFF2F4A66, 0x66FFFFFF, 0x1A102438, 0xFF0A78FF, 0xFFE4F2FC},
+    {0xFF0E141B, 0xFFFFFFFF, 0xFFB8BCBF, 0xFF23262E, 0x14FFFFFF, 0xFF1A9FFF, 0xFF171D25},
+    {0xFF070A12, 0xFFFFFFFF, 0xB0FFFFFF, 0x24FFFFFF, 0x26FFFFFF, 0xFF2F7BFF, 0xFF141A28},
+    {0xFF101010, 0xFFFFFFFF, 0xB0FFFFFF, 0xFF2B2B2B, 0x1FFFFFFF, 0xFF107C10, 0xFF1A1A1A},
+    {0xFFECECEE, 0xFF2D2D30, 0xFF6D7075, 0xFFFFFFFF, 0x402D2D30, 0xFF00A5C8, 0xFFF7F7F8},
+    {0xFF0E141B, 0xFFFFFFFF, 0xFFB8BCBF, 0xFF23262E, 0x14FFFFFF, 0xFF1A9FFF, 0xFF171D25},
+    {0xFF1C2124, 0xFFFFFFFF, 0xFFC3C9CC, 0xFF30383C, 0x1AFFFFFF, 0xFF1FA32A, 0xFF242A2E},
+    {0xFF101216, 0xFFFFFFFF, 0xFFC2C5CB, 0xFF22252B, 0x1AFFFFFF, 0xFF3D8BFF, 0xFF181B20},
+    {0xFF23292E, 0xFFFFFFFF, 0xFFC9CED2, 0xFF3A4248, 0x1FFFFFFF, 0xFFC3126F, 0xFF2D343A},
+};
+Tema tema = ESTILOS[1];
+void lerTema() {
+    int estilo = 1;
+    char skin[32] = "", l[300];
+    if (FILE* f = fopen("sdmc:/nossa-dash/dados.txt", "r")) {
+        while (fgets(l, sizeof l, f)) {
+            l[strcspn(l, "\r\n")] = 0;
+            if (l[0] == 'E' && l[1] == ' ' && l[2] >= '0' && l[2] <= '8') estilo = l[2] - '0';
+            else if (l[0] == 'S' && l[1] == ' ') snprintf(skin, sizeof skin, "%.31s", l + 2);
+        }
+        fclose(f);
+    }
+    tema = ESTILOS[estilo];
+    if (!*skin) return;
+    if (FILE* f = fopen("sdmc:/nossa-dash/temas/meus.txt", "r")) {
+        bool este = false;
+        while (fgets(l, sizeof l, f)) {
+            l[strcspn(l, "\r\n")] = 0;
+            if (!strncmp(l, "id ", 3)) este = !strcmp(l + 3, skin);
+            else if (este && !strncmp(l, "cores ", 6)) {
+                u32 c[7];
+                if (sscanf(l + 6, "%x %x %x %x %x %x %x", &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6]) == 7)
+                    tema = {c[0], c[1], c[2], c[3], c[4], c[5], c[6]};
+            }
+        }
+        fclose(f);
+    }
 }
 void valor(Item i, char* t, size_t n) {
     *t = 0;
@@ -316,6 +314,7 @@ void mudar(Item i, int d, bool confirmar) {
                 fps->trava = fps->travaNaTv = TRAVAS[(j + d + 4) % 4];
             }
             break;
+        case MOSTRADOR: mostra = !mostra; gravarAjustes(); break;
         case RESOLUCAO:
             if (modo) {
                 int j = modo->padrao ? 0 : (modo->naTv ? 1 : 2);
@@ -328,70 +327,113 @@ void mudar(Item i, int d, bool confirmar) {
     atualizar();
 }
 
-constexpr int TOPO = 96, ALT = 64, VAO = 8;
-const u16 FUNDO = rgba(1, 1, 1, 15), CARTAO = rgba(3, 3, 3, 15), MARCA = rgba(5, 11, 2, 15),
-          CLARO = rgba(15, 15, 15, 15), APAGADO = rgba(9, 9, 9, 15);
+void preencher(Cena& s) {
+    s.tema = tema;
+    s.titulo = aberto == DE_ENERGIA ? "Energia" : "Nossa Dash";
+    const time_t agora = time(nullptr);
+    if (const struct tm* t = localtime(&agora)) strftime(s.hora, sizeof s.hora, "%H:%M", t);
+    else s.hora[0] = 0;
+    if (relogiosOk)
+        snprintf(s.resumo, sizeof s.resumo, "CPU %u MHz · GPU %u MHz · %u°C", (unsigned)(relogios.reais[0] / MHZ),
+                 (unsigned)(relogios.reais[1] / MHZ), (unsigned)(relogios.temps[0] / 1000));
+    else snprintf(s.resumo, sizeof s.resumo, "Menu rápido");
+    s.bateria = temBateria ? (int)bateria : -1;
+    s.escolhido = escolhido;
+    const Item* itens = lista(s.n);
+    for (int k = 0; k < s.n; k++) {
+        Linha& l = s.linhas[k];
+        l = Linha{};
+        l.item = itens[k];
+        valor(l.item, l.valor, sizeof l.valor);
+        if (l.item == AUTO && temBrilho) l.chave = brilhoAuto;
+        if (l.item == AVIAO && temRede) l.chave = aviao;
+        if (l.item == MOSTRADOR) l.chave = mostra;
+        if (l.item == BRILHO && temBrilho) l.barra = brilho;
+        if (l.item == VOLUME && temVolume && volumeMax) l.barra = (float)volume / volumeMax;
+        if (l.item == DESEMPENHO && relogiosOk) { l.passos = 4; l.passo = perfilAtual(); }
+        if (l.item == QUADROS && fps) {
+            l.passos = 4;
+            for (int i = 0; i < 4; i++) if (fps->trava == TRAVAS[i]) l.passo = i;
+        }
+        if (l.item == RESOLUCAO && modo) { l.passos = 3; l.passo = modo->padrao ? 0 : (modo->naTv ? 1 : 2); }
+    }
+}
+Medidas medidas() {
+    Medidas m;
+    if (fps) m.fps = fps->fps;
+    if (relogiosOk) {
+        m.cpu = relogios.reais[0] / MHZ;
+        m.gpu = relogios.reais[1] / MHZ;
+        m.ram = relogios.reais[2] / MHZ;
+        m.temp = relogios.temps[0] / 1000;
+    }
+    if (temBateria) m.bateria = bateria;
+    return m;
+}
 
+// a camada vai para onde o desenho precisa: o menu na direita, o mostrador no canto esquerdo
+int posicao = 1920;
+void mover(int x) {
+    if (x != posicao && R_SUCCEEDED(viSetLayerPosition(&camada, x, 0))) posicao = x;
+}
 void desenhar() {
     u32 bytes = 0;
-    u16* fb = (u16*)framebufferBegin(&quadro, &bytes);
-    px = fb;
+    px = (u16*)framebufferBegin(&quadro, &bytes);
     passo = bytes / 2;
-    memset(fb, 0, bytes * A);
+    memset(px, 0, bytes * A);
     if (aberto == SO_VOLUME) {
         char t[16];
-        caixa(24, 24, L - 48, 76, FUNDO, 14);
-        texto(44, 56, 20, APAGADO, "Volume");
         valor(VOLUME, t, sizeof t);
-        texto(L - 110, 56, 22, CLARO, t);
-        caixa(44, 72, L - 88, 12, CARTAO, 6);
-        if (volumeMax && volume > 0) caixa(44, 72, (L - 88) * volume / volumeMax, 12, MARCA, 6);
+        barra_volume(tema, volumeMax ? (float)volume / volumeMax : 0, t);
     } else if (aberto != FECHADO) {
-        char t[64];
-        caixa(0, 0, L, A, FUNDO);
-        caixa(0, 0, 6, A, MARCA);
-        texto(24, 50, 28, CLARO, aberto == DE_ENERGIA ? "Energia" : "Nossa Dash");
-        if (temBateria) { snprintf(t, sizeof t, "%u%%", (unsigned)bateria); texto(L - 80, 50, 20, APAGADO, t); }
-        if (aberto == RAPIDO && relogiosOk) {
-            snprintf(t, sizeof t, "CPU %u  GPU %u  %u°C", relogios.reais[0] / MHZ, relogios.reais[1] / MHZ, relogios.temps[0] / 1000);
-            texto(24, 80, 15, APAGADO, t);
-        }
-        int n;
-        const Item* itens = lista(n);
-        for (int k = 0; k < n; k++) {
-            const int y = TOPO + k * (ALT + VAO);
-            if (k == escolhido) caixa(17, y - 3, L - 34, ALT + 6, MARCA, 13);
-            caixa(20, y, L - 40, ALT, CARTAO, 10);
-            texto(36, y + 39, 19, CLARO, NOMES[itens[k]]);
-            valor(itens[k], t, sizeof t);
-            texto(L - 160, y + 39, 18, APAGADO, t);
-        }
-        texto(24, A - 20, 17, APAGADO, "B Fechar     A Escolher");
+        static Cena s;
+        preencher(s);
+        menu(s);
+    } else if (mostra) {
+        mostrador(tema, medidas());
     }
     framebufferEnd(&quadro);
+    if (aberto == FECHADO) mover(0);
+    else if (aberto == SO_VOLUME) mover(1920 - L * 3 / 2);
+}
+// o menu entra deslizando pela direita
+void deslizar() {
+    for (int i = 1; i <= 8; i++) {
+        const float t = 1 - (1 - i / 8.f) * (1 - i / 8.f);
+        mover(1920 - (int)(L * 3 / 2 * t));
+        svcSleepThread(16000000);
+    }
 }
 
 void abrir(int qual) {
     const bool pegar = qual == RAPIDO || qual == DE_ENERGIA;
+    const bool estava = aberto == RAPIDO || aberto == DE_ENERGIA;
     procura();
-    if (pegar && aberto != RAPIDO && aberto != DE_ENERGIA) {
+    lerTema();
+    if (pegar && !estava) {
         const Result rc = appletBeginToWatchShortHomeButtonMessage();   // o controle passa para o menu
         anota("abrir %d, home %x", qual, rc);
         controle(true);
         escolhido = 0;
+        mover(1920);
     }
     aberto = (decltype(aberto))qual;
     atualizar();
+    desenhar();
+    if (pegar && !estava) deslizar();
 }
 void fechar() {
     if (aberto == RAPIDO || aberto == DE_ENERGIA) {
         controle(false);
         appletEndToWatchShortHomeButtonMessage();
+        mover(1920);
     }
     aberto = FECHADO;
 }
 
 }  // namespace
+
+extern "C" void __libnx_init_time(void);
 
 // a volta automatica vem antes de tudo que pode travar ou abortar
 extern "C" void __appInit(void) {
@@ -404,6 +446,7 @@ extern "C" void __appInit(void) {
         if (R_SUCCEEDED(setsysGetFirmwareVersion(&fw))) hosversionSet(MAKEHOSVERSION(fw.major, fw.minor, fw.micro));
         setsysExit();
     }
+    if (R_SUCCEEDED(timeInitialize())) __libnx_init_time();
     anota("ligando o applet");
     Result rc = appletInitialize();
     if (R_FAILED(rc)) { anota("applet %x", rc); diagAbortWithResult(rc); }
@@ -432,13 +475,15 @@ int main() {
     temRede = R_SUCCEEDED(nifmInitialize(NifmServiceType_Admin));
     temBateria = R_SUCCEEDED(psmInitialize());
     anota("brilho %d volume %d rede %d", temBrilho, temVolume, temRede);
+    lerAjustes();
+    lerTema();
     fechar();
     desenhar();
 
     const u64 inicio = armGetSystemTick();
     bool firme = false, tocava = false;
     s32 volumeVisto = -1;
-    u64 ultima = 0, somVisto = 0;
+    u64 ultima = 0, somVisto = 0, medido = 0;
 
     for (;;) {
         u32 aviso;
@@ -472,10 +517,12 @@ int main() {
             const bool toca = hidGetTouchScreenStates(&t, 1) && t.count > 0;
             if (toca && !tocava && aberto != FECHADO) {
                 const int x = (int)t.touches[0].x - (1280 - L), y = t.touches[0].y;
+                static Cena s;
+                preencher(s);
                 if (x < 0) fechar();
                 else
                     for (int k = 0; k < n; k++) {
-                        const int topo = TOPO + k * (ALT + VAO);
+                        const int topo = topo_da_linha(s, k);
                         if (y >= topo && y < topo + ALT) { escolhido = k; mudar(itens[k], x < L / 2 ? -1 : 1, true); break; }
                     }
                 mexeu = true;
@@ -495,6 +542,14 @@ int main() {
             }
         }
         if (aberto == SO_VOLUME && agora - somVisto > 1500000000ull) { aberto = FECHADO; mexeu = true; }
+        // com o menu aberto ou o mostrador ligado, os numeros se atualizam sozinhos
+        const bool precisa = aberto == RAPIDO || aberto == DE_ENERGIA || (aberto == FECHADO && mostra);
+        if (precisa && agora - medido > 500000000ull) {
+            medido = agora;
+            procura();
+            atualizar();
+            mexeu = true;
+        }
         if (mexeu) desenhar();
         svcSleepThread(aberto == FECHADO ? 50000000 : 16000000);
     }
