@@ -305,7 +305,6 @@ static bool to_file(void *context, const uint8_t *from, size_t size)
 // o "arquivo concatenado": uma pasta com o atributo de arquivo, com partes 00, 01..., que ele e os homebrews leem como um
 // arquivo só. A dash começa gravando um arquivo comum e, ao chegar no tamanho de uma parte, transforma em concatenado.
 #define PART 0xFFFF0000ll // o tamanho de cada parte, o mesmo que o sistema usa
-enum { SLICE = 128 * 1024 };
 
 typedef struct {
 	FILE *f;
@@ -398,16 +397,7 @@ static bool to_card(void *context, const uint8_t *from, size_t size)
 		}
 	}
 	u->at += (long long)size;
-	// Em pedaços, com uma folga entre eles: o cartão é o mesmo do sistema, e um envio grande não pode tomá-lo sozinho.
-	// Houve console congelado em envio grande; isto é um cuidado, ainda não provado que resolve.
-	for (size_t done = 0; done < size;) {
-		const size_t n = size - done < SLICE ? size - done : SLICE;
-		if (!to_file(u->f, from + done, n))
-			return false;
-		done += n;
-		nanosleep(&(struct timespec){ .tv_nsec = 3000000 }, NULL);
-	}
-	return true;
+	return !size || to_file(u->f, from, size);
 }
 #endif
 
