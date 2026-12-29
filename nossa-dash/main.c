@@ -1164,6 +1164,7 @@ enum { TAB_ALL, TAB_PORTS, TAB_EMULATORS, TAB_APPS, TAB_THEMES, TAB_MINE, SHOP_T
 #include "arquivos.inc"
 #ifdef NOSSA_SWITCH
 #include "jogos.inc"
+#include "saves.inc"
 #endif
 
 static void edit_choice(int item)
@@ -1287,7 +1288,7 @@ static void input_panel(uint16_t pressed, int dy)
 {
 	const int n = view == MENU ? MENU_ITEMS : view == OPTIONS ? OPTION_ITEMS : view == EDIT ? EDIT_ITEMS : view == PERSON ? PERSON_ITEMS : view == ACTIONS ? ACT_ITEMS :
 #ifdef NOSSA_SWITCH
-		view == GAME_ACTIONS ? GAME_ITEMS :
+		view == GAME_ACTIONS ? GAME_ITEMS : view == SAVE_ACTIONS ? SAVE_ITEMS :
 #endif
 		POWER_ITEMS;
 	if (dy) {
@@ -1306,6 +1307,8 @@ static void input_panel(uint16_t pressed, int dy)
 #ifdef NOSSA_SWITCH
 	} else if (view == GAME_ACTIONS) {
 		game_choice();
+	} else if (view == SAVE_ACTIONS) {
+		save_choice();
 #endif
 	} else if (view == MENU) {
 		static const uint8_t targets[MENU_ITEMS] = { GO_HOME, GO_LIBRARY, GO_PROGRAMS, GO_SHOP, GO_COMMUNITY, GO_CARD, GO_FILES, GO_NET, GO_PADS, GO_WHO, GO_SETTINGS, GO_POWER };
@@ -1817,6 +1820,9 @@ static void act(const Row *r)
 #ifdef NOSSA_SWITCH
 	case DO_INSTALLED:
 		jogos_open();
+		break;
+	case DO_SAVES:
+		saves_open();
 		break;
 #endif
 	case DO_FILES:
@@ -2405,6 +2411,8 @@ static void input(uint16_t pressed)
 #ifdef NOSSA_SWITCH
 	else if (view == INSTALLED)
 		input_installed(pressed, dx, dy);
+	else if (view == SAVES)
+		input_saves(pressed, dx, dy);
 #endif
 	else if (view == DETAILS)
 		input_details(pressed, dx, dy);
@@ -2473,6 +2481,8 @@ static void draw(void)
 #ifdef NOSSA_SWITCH
 	else if (back == INSTALLED)
 		draw_installed();
+	else if (back == SAVES)
+		draw_saves();
 #endif
 	else if (back == SHOP)
 		draw_shop();
@@ -2493,6 +2503,10 @@ static void draw(void)
 		static const char *const names[GAME_ITEMS] = { "Apagar atualização e extras", "Apagar o jogo", "Cancelar" };
 		static const UiIcon icons[GAME_ITEMS] = { ICON_FILE_GEAR, ICON_CLOSE, ICON_CLOSE };
 		draw_panel(acting_game.name, names, icons, GAME_ITEMS);
+	} else if (view == SAVE_ACTIONS) {
+		static const char *const names[SAVE_ITEMS] = { "Fazer backup", "Restaurar um backup", "Cancelar" };
+		static const UiIcon icons[SAVE_ITEMS] = { ICON_DOWNLOAD, ICON_FILE_GEAR, ICON_CLOSE };
+		draw_panel(acting_save.game, names, icons, SAVE_ITEMS);
 #endif
 	} else if (view == MENU) {
 		draw_panel("Nossa Dash", menu_items, menu_icons, MENU_ITEMS);
@@ -2706,6 +2720,7 @@ int main(void)
 		file_check();
 #ifdef NOSSA_SWITCH
 		jogo_check();
+		save_check();
 #endif
 
 		const char *run = ftp_run_wanted();

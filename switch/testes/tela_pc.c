@@ -361,6 +361,29 @@ int gestor_listar(GestorJogo *out, int max)
 }
 const char *gestor_apagar(uint64_t id) { (void)id; return NULL; }
 const char *gestor_apagar_extras(uint64_t id) { (void)id; return NULL; }
+#include "../saves.h"
+int saves_listar(SaveItem *out, int max)
+{
+	static const SaveItem fake[] = {
+		{ .app = 1, .size = 12u << 20, .game = "Lua de Papel", .who = "ana" },
+		{ .app = 2, .size = 3u << 20, .game = "Corrida Neon", .who = "ana" },
+	};
+	const int n = max < 2 ? max : 2;
+	for (int i = 0; i < n; i++)
+		out[i] = fake[i];
+	return n;
+}
+int saves_backups(const SaveItem *save, SaveBackup *out, int max)
+{
+	(void)save;
+	if (max < 2)
+		return 0;
+	strcpy(out[0].name, "2026-12-29 19.20.05 ana");
+	strcpy(out[1].name, "2026-12-20 10.02.11 ana");
+	return 2;
+}
+const char *saves_guardar(const SaveItem *save) { (void)save; return NULL; }
+const char *saves_restaurar(const SaveItem *save, const char *backup) { (void)save; (void)backup; return NULL; }
 bool instala_comecar(const char *path) { (void)path; return false; }
 const char *instala_aviso(void) { return 0; }
 void porte_avisa(const char *text) { (void)text; }

@@ -1,6 +1,6 @@
 // Configurações em sete seções, menus laterais, arquivos, assistente e avisos. Incluído por main.c.
 
-enum { HOME, LIBRARY, SETTINGS, FILES, WHO, COMMUNITY, DETAILS, SHOP, INSTALLED, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON, ACTIONS, GAME_ACTIONS }; // de MENU em diante, por cima de outra tela
+enum { HOME, LIBRARY, SETTINGS, FILES, WHO, COMMUNITY, DETAILS, SHOP, INSTALLED, SAVES, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON, ACTIONS, GAME_ACTIONS, SAVE_ACTIONS }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
 static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles",
 	"Armazenamento", "Sobre" };
@@ -8,7 +8,7 @@ static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_US
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_NEW_USER, DO_NICK, DO_FACE, DO_MY_PAGE, DO_UPDATE, DO_CHAT, DO_SHOP, DO_INSTALLED };
+	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_NEW_USER, DO_NICK, DO_FACE, DO_MY_PAGE, DO_UPDATE, DO_CHAT, DO_SHOP, DO_INSTALLED, DO_SAVES };
 enum { LOOK_ROW = 100 }; // em arg de ROW_THEME: daqui em diante, os temas da comunidade instalados
 
 typedef struct {
@@ -156,6 +156,7 @@ static void build_rows(void)
 			add_row(ROW_INFO, DO_NOTHING, ICON_DATABASE, "Cartão SD", "", scan_busy ? "Lendo..." : "Sem leitura");
 #ifdef NOSSA_SWITCH
 		add_row(ROW_LINK, DO_INSTALLED, ICON_GRID, "Jogos instalados", "Tamanho, atualizações e apagar", "");
+		add_row(ROW_LINK, DO_SAVES, ICON_DOWNLOAD, "Saves", "Guardar no cartão e restaurar", "");
 #endif
 		add_row(ROW_LINK, DO_CARD, ICON_DOWNLOAD, "Copiar cartucho", "Abre o nxdumptool, que guarda o seu jogo no cartão SD", "");
 		add_row(ROW_LINK, DO_FILES, ICON_FOLDER, "Arquivos", "Ver as pastas do cartão SD", "");

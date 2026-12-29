@@ -19,6 +19,16 @@ const char *porte_caminho(const char *path)
 	} drives[] = { { "game:", "/nossa-dash" }, { "hdd:", "" }, { "nx:", "/nossa-dash/jogos" } };
 	static _Thread_local char out[2][600];
 	static _Thread_local int turn;
+#ifdef __SWITCH__
+	if (!strncmp(path, "save:", 5)) { // um save montado (saves_switch.c)
+		char *o = out[turn ^= 1];
+		snprintf(o, sizeof out[0], "save:/%s", path + 5 + (path[5] == '\\'));
+		for (char *c = o; *c; c++)
+			if (*c == '\\')
+				*c = '/';
+		return o;
+	}
+#endif
 	for (size_t i = 0; i < sizeof drives / sizeof drives[0]; i++) {
 		const size_t n = strlen(drives[i].name);
 		if (strncasecmp(path, drives[i].name, n))
