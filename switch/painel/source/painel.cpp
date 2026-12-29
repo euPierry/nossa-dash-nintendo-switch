@@ -86,6 +86,10 @@ u64 jogo = 0;
 Relogios relogios{};
 bool relogiosOk = false;
 u32 bateria = 0;
+bool temBrilho = false, temVolume = false;
+float brilho = 0;           // 0..1
+AudioTarget saida;
+s32 volume = 0, volumeMin = 0, volumeMax = 15;
 
 void atualizar() {
     u64 pid = 0;
@@ -101,6 +105,8 @@ void atualizar() {
     }
     relogiosOk = lerRelogios(relogios);
     psmGetBatteryChargePercentage(&bateria);
+    if (temBrilho) lblGetCurrentBrightnessSetting(&brilho);
+    if (temVolume && R_SUCCEEDED(audctlGetActiveOutputTarget(&saida))) audctlGetTargetVolume(&volume, saida);
 }
 
 // ------------------------------------------------------------------ linhas
@@ -114,8 +120,8 @@ const Perfil PERFIS[] = {   // 0 = deixa como o jogo pede
 };
 const int TRAVAS[] = {0, 30, 40, 60};
 
-enum { DESEMPENHO, QUADROS, RESOLUCAO, NITIDEZ, LINHAS };
-const char* const NOMES[LINHAS] = {"Desempenho", "Quadros por segundo", "Resolução", "Nitidez"};
+enum { BRILHO, VOLUME, DESEMPENHO, QUADROS, RESOLUCAO, NITIDEZ, LINHAS };
+const char* const NOMES[LINHAS] = {"Brilho", "Volume", "Desempenho", "Quadros por segundo", "Resolução", "Nitidez"};
 int escolhida = 0;
 
 int perfilAtual() {
@@ -126,6 +132,8 @@ int perfilAtual() {
 }
 // Por que a linha nao pode ser mudada agora (nullptr = pode)
 const char* porque(int linha) {
+    if (linha == BRILHO) return temBrilho ? nullptr : "indisponível";
+    if (linha == VOLUME) return temVolume ? nullptr : "indisponível";
     if (linha == DESEMPENHO) return relogiosOk ? nullptr : "falta instalar";
     if (!temSalty) return "falta instalar";
     if (!temJogo) return "abra um jogo";
@@ -137,6 +145,12 @@ std::string valor(int linha) {
     if (const char* p = porque(linha)) return p;
     char t[32];
     switch (linha) {
+        case BRILHO:
+            snprintf(t, sizeof t, "%d%%", (int)(brilho * 100 + 0.5f));
+            return t;
+        case VOLUME:
+            snprintf(t, sizeof t, "%d%%", volumeMax > volumeMin ? (int)((volume - volumeMin) * 100 / (volumeMax - volumeMin)) : 0);
+            return t;
         case DESEMPENHO: { int i = perfilAtual(); return i < 0 ? "Outro" : PERFIS[i].nome; }
         case QUADROS:
             if (!fps->trava) return "Original";
@@ -153,6 +167,18 @@ void mudar(int linha, int passo) {
     atualizar();
     if (porque(linha)) return;
     switch (linha) {
+        case BRILHO: {
+            float v = brilho + passo * 0.1f;
+            v = v < 0 ? 0 : (v > 1 ? 1 : v);
+            lblSetCurrentBrightnessSetting(v);
+            break;
+        }
+        case VOLUME: {
+            s32 v = volume + passo;
+            v = v < volumeMin ? volumeMin : (v > volumeMax ? volumeMax : v);
+            audctlSetTargetVolume(saida, v);
+            break;
+        }
         case DESEMPENHO: {
             int i = perfilAtual();
             i = i < 0 ? 0 : (i + passo + 4) % 4;
@@ -188,7 +214,7 @@ void mudar(int linha, int passo) {
 // ------------------------------------------------------------------ desenho
 const tsl::Color FUNDO(1, 1, 1, 15), CARTAO(3, 3, 3, 15), MARCA(5, 11, 2, 15),
     CLARO(15, 15, 15, 15), APAGADO(9, 9, 9, 15);
-constexpr s32 TOPO = 196, ALTURA = 92, VAO = 10;
+constexpr s32 TOPO = 180, ALTURA = 72, VAO = 8;
 
 void desenhar(tsl::gfx::Renderer* r, s32 x, s32 y, s32 w, s32 h) {
     (void)x; (void)y; (void)w; (void)h;
@@ -215,10 +241,10 @@ void desenhar(tsl::gfx::Renderer* r, s32 x, s32 y, s32 w, s32 h) {
         const s32 topo = TOPO + i * (ALTURA + VAO);
         if (i == escolhida) r->drawRoundedRect(13, topo - 3, largura - 26, ALTURA + 6, 14, MARCA);
         r->drawRoundedRect(16, topo, largura - 32, ALTURA, 12, CARTAO);
-        r->drawString(NOMES[i], false, 34, topo + 34, 20, APAGADO);
+        r->drawString(NOMES[i], false, 34, topo + 26, 17, APAGADO);
         const bool pode = !porque(i);
-        r->drawString(valor(i), false, 34, topo + 72, 28, pode ? CLARO : APAGADO);
-        if (pode && i == escolhida) r->drawString("\uE0ED \uE0EE", false, largura - 108, topo + 70, 24, CLARO);
+        r->drawString(valor(i), false, 34, topo + 58, 24, pode ? CLARO : APAGADO);
+        if (pode && i == escolhida) r->drawString("\uE0ED \uE0EE", false, largura - 108, topo + 56, 22, CLARO);
     }
     r->drawString("\uE0E1 Fechar", false, 24, altura - 24, 22, CLARO);
 }
@@ -238,11 +264,12 @@ public:
     bool handleInput(u64 baixou, u64, const HidTouchState& toque, HidAnalogStickState, HidAnalogStickState) override {
         const bool tocando = toque.x || toque.y;
         if (tocando && !tocava) {
-            const s32 tx = toque.x, ty = toque.y;
-            if (tx < (s32)tsl::cfg::FramebufferWidth) {
+            const s32 tx = (s32)toque.x - (ult::useRightAlignment ? 1280 - (s32)tsl::cfg::FramebufferWidth : 0);
+            const s32 ty = toque.y;
+            if (tx >= 0 && tx < (s32)tsl::cfg::FramebufferWidth) {
                 for (int i = 0; i < LINHAS; i++) {
                     const s32 topo = TOPO + i * (ALTURA + VAO);
-                    if (ty >= topo && ty < topo + ALTURA) { escolhida = i; mudar(i, 1); }
+                    if (ty >= topo && ty < topo + ALTURA) { escolhida = i; mudar(i, tx < (s32)tsl::cfg::FramebufferWidth / 2 ? -1 : 1); }
                 }
                 if (ty > (s32)tsl::cfg::FramebufferHeight - 60) tsl::Overlay::get()->hide();
             }
@@ -265,11 +292,16 @@ public:
         psmInitialize();
         temSysclk = servicoExiste("sys:clk") && R_SUCCEEDED(smGetService(&sysclk, "sys:clk"));
         temSalty = saltyRodando();
+        temBrilho = R_SUCCEEDED(lblInitialize());
+        temVolume = R_SUCCEEDED(audctlInitialize()) && R_SUCCEEDED(audctlGetActiveOutputTarget(&saida));
+        if (temVolume) { audctlGetTargetVolumeMin(&volumeMin); audctlGetTargetVolumeMax(&volumeMax); }
     }
     void exitServices() override {
         if (base) shmemClose(&memoria);
         base = 0;
         if (temSysclk) serviceClose(&sysclk);
+        audctlExit();
+        lblExit();
         psmExit();
         pmdmntExit();
     }
