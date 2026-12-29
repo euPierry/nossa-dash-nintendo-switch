@@ -6,7 +6,7 @@ São dois programas com o mesmo código: `nossa-dash.nro` abre como homebrew, e 
 (`atmosphere/contents/0100000000001000/exefs.nsp`). Quem faz a troca é a própria dash, em Configurações > Inicialização > Abrir ao ligar.
 
 Num Switch V1 (sistema 23.5.0, Atmosphère 1.12.3) a dash já abriu como homebrew, listou os jogos e recebeu arquivos por FTP. No lugar do menu
-HOME ela também já ligou. Abrir um jogo e o botão HOME, na dash e no jogo, também funcionam. Dormir **ainda não foi conferido**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
+HOME ela também já ligou. Abrir um jogo e o botão HOME, na dash e no jogo, também funcionam. Abrir um homebrew e sair dele com HOME, também. Dormir **ainda não foi conferido**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.
 
 | Arquivo | O que faz |
 | --- | --- |
@@ -14,10 +14,11 @@ HOME ela também já ligou. Abrir um jogo e o botão HOME, na dash e no jogo, ta
 | `tela_switch.c`, `shaders/` | O desenho na placa de vídeo, com o deko3d |
 | `sistema_switch.c` | Controle, jogos, abrir, desligar, registro e threads |
 | `casa_switch.c`, `casa_inicio.c`, `menu.json` | O menu HOME: jogos, perfis, saves, botão HOME, dormir e a volta ao menu original |
+| `abridor/` | O que abre os `.nro`. Entra no lugar da janela da eShop, que tem dois números: `0100000000001042` nos sistemas novos (visto no 23.5) e `010000000000100B` nos antigos. A dash instala os dois |
 | `ensaio.c` | Testes de longe: foto da tela, botão HOME e abrir um jogo pelo FTP |
 | `rede.c` | Esperas do FTP que não prendem o serviço de rede do console |
 | `comum.c` | Caminhos e os textos que falavam do Xbox |
-| `ausente.c` | O que ainda falta: programas da Loja e chat |
+| `ausente.c` | O que ainda falta |
 | `testes/` | Desenha as telas e usa o FTP no PC, com jogos inventados |
 
 ## Compilar
@@ -26,7 +27,13 @@ Com o devkitPro (`switch-dev`, `deko3d`, `uam` e `switch-mbedtls`): `make`. Sem 
 
 ## Ver as telas no PC
 
-`python3 testes/rodar.py telas` (precisa de gcc e Pillow).
+`python3 testes/rodar.py telas` (precisa de gcc e Pillow). `testes/toque.py telas` usa a dash só com o dedo, e `testes/loja.py` baixa e instala de uma loja inventada.
+`rodar.py` e `toque.py` aceitam os nomes dos estilos no fim, para testar só alguns.
+
+## Toque
+
+Cada tela diz onde estão as partes que respondem ao dedo enquanto se desenha, com `touch(...)`. A conta está em `../nossa-dash/toque.inc`.
+Um toque escolhe o jogo e o segundo abre; segurar abre os detalhes; arrastar corre as listas. Os botões do rodapé também são tocáveis.
 
 ## FTP
 
@@ -52,6 +59,8 @@ Com a dash no lugar do menu HOME, estes comandos chegam pelo FTP (`SITE ...`), c
 | `SITE KEY 1000` | Aperta um botão na dash (os números são os do Xbox 360) |
 | `SITE HOME` | Aperta o HOME de verdade, com um controle de mentira |
 | `SITE GAME <id> <segundos>` | Abre o jogo, sai e volta com HOME e fecha. Fotos em `ensaio-*.jpg`; o resultado fica no `registro.txt` |
+| `SITE NRO <segundos> <caminho>` | Abre um homebrew do cartão e sai com HOME. Fotos em `ensaio-1.jpg` e `ensaio-2.jpg` |
+| `SITE TOUCH x y` | Toca na tela (1280x720). `x y ms` segura e `x y x2 y2` arrasta |
 | `SITE GAMES` | O que o sistema sabe de cada jogo, em `nossa-dash/jogos.txt` |
 
 ## Atualização pela internet
@@ -61,7 +70,6 @@ novo deste projeto: cada programa procura a sua folha (`atualizar-nro.txt`, `atu
 
 ## O que falta
 
-- Abrir um `.nro` direto pelo menu: hoje ele abre o menu de homebrew.
 - Configurar o Wi-Fi sem passar pelo menu original.
-- Chat e os programas da Loja.
-- Esconder os atalhos sem sentido aqui, como "Copiar disco" e "Pendrive".
+- Chat e os perfis do Switch.
+- Dormir e acordar ainda não foram testados.
