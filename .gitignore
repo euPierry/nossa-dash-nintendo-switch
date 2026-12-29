@@ -4,3 +4,10 @@ switch/menu.nsp
 telas/
 pacote/
 __pycache__/
+switch/painel/lib/
+switch/painel/build/
+switch/painel/out/
+switch/painel/*.ovl
+switch/painel/*.elf
+switch/painel/*.nacp
+switch/painel/*.map
