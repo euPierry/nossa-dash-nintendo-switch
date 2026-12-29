@@ -300,8 +300,12 @@ static bool describe_games(void)
 
 // ---- pedidos do FTP ----
 
+const char *instala_ensaio_ficha(void);
+
 const char *porte_site(const char *arg)
 {
+	if (!strcasecmp(arg, "FICHA"))
+		return instala_ensaio_ficha();
 	if (!strcasecmp(arg, "SHOT"))
 		return ensaio_foto("game:\\tela.jpg") ? "200 tela.jpg" : "451 sem captura";
 	if (!strcasecmp(arg, "HOME"))

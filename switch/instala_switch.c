@@ -429,6 +429,43 @@ static void *run(void *unused)
 	return NULL;
 }
 
+// Ensaio (SITE FICHA): abre as fichas do que já está instalado, pelo mesmo caminho da instalação. Só lê.
+const char *instala_ensaio_ficha(void)
+{
+	static Job j;
+	static u8 c[CNMT_MAX];
+	static NcmContentMetaKey keys[64];
+	static char out[64];
+	static const NcmStorageId places[] = { NcmStorageId_SdCard, NcmStorageId_BuiltInUser };
+	int tried = 0, good = 0;
+	if (busy || R_FAILED(ncmInitialize()))
+		return "451 ocupado";
+	for (int p = 0; p < 2; p++) {
+		if (R_FAILED(ncmOpenContentStorage(&j.storage, places[p])))
+			continue;
+		if (R_SUCCEEDED(ncmOpenContentMetaDatabase(&j.db, places[p]))) {
+			s32 total = 0, got = 0;
+			if (R_SUCCEEDED(ncmContentMetaDatabaseList(&j.db, &total, &got, keys, 64, NcmContentMetaType_Unknown, 0, 0, UINT64_MAX, NcmContentInstallType_Full)))
+				for (int i = 0; i < got && tried < 8; i++) {
+					NcmContentId id;
+					if (keys[i].type < NcmContentMetaType_Application ||
+						R_FAILED(ncmContentMetaDatabaseGetContentIdByType(&j.db, &id, &keys[i], NcmContentType_Meta)))
+						continue;
+					const size_t n = read_cnmt(&j, &id, c);
+					const bool ok = cnmt_ok(c, n);
+					tried++;
+					good += ok;
+					xsdk_log_write("ficha: %016llX tipo %x leu %d bytes, %s", (unsigned long long)keys[i].id, keys[i].type, (int)n, ok ? "ok" : "FALHOU");
+				}
+			ncmContentMetaDatabaseClose(&j.db);
+		}
+		ncmContentStorageClose(&j.storage);
+	}
+	ncmExit();
+	snprintf(out, sizeof out, "200 %d de %d fichas", good, tried);
+	return out;
+}
+
 bool porte_arquivo_grande(const char *path, long long size)
 {
 	return R_SUCCEEDED(fsdevCreateFile(porte_caminho(path), (size_t)size, FsCreateOption_BigFile));
