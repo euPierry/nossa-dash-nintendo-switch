@@ -3,7 +3,7 @@
 A Nossa Dash no lugar do menu HOME de um Switch desbloqueado com Atmosphère, com nove visuais, Loja de homebrews,
 perfis do console, FTP e controle por toque.
 
-**[Baixar a última versão](https://github.com/euPierry/nossa-dash-nintendo-switch/releases/latest)** · **[Como instalar e usar](TUTORIAL.md)**
+**[Baixar a última versão](https://github.com/euPierry/nossa-dash-nintendo-switch/releases/latest)** · **[Como instalar e usar](TUTORIAL.md)** · **[Como remover](TUTORIAL.md#remover-a-dash-do-cartão)**
 
 Versão de teste: só foi usada em um Switch (V1, sistema 23.5.0, Atmosphère 1.12.3, emuMMC).
 

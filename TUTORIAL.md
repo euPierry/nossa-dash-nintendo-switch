@@ -72,6 +72,23 @@ aviso de bateria fraca do menu original.
 - Pelo computador: apague `atmosphere/contents/0100000000001000/exefs.nsp` do cartão. Em um sistema muito diferente do
   testado a dash pode nem abrir, e esse é o caminho.
 
+## Remover a dash do cartão
+
+Desligue o Switch, ponha o cartão no computador e apague:
+
+1. `atmosphere/contents/0100000000001000` (a dash no lugar do menu HOME).
+2. `atmosphere/contents/010000000000100C` (o menu rápido).
+3. `atmosphere/contents/0100000000001042` e `atmosphere/contents/010000000000100B` (o que abre os homebrews; a dash cria
+   essas pastas ao usar).
+4. `atmosphere/contents/00FF0000636C6BFF` e `config/sys-clk` (o sys-clk). Se você já usava o sys-clk antes, deixe.
+5. `switch/nossa-dash.nro`, a pasta `nossa-dash` e a pasta `nossa-menu`.
+
+Se dentro de alguma dessas pastas do item 1 ou 3 houver um `exefs-antes.nsp`, era o que estava lá antes da dash: em vez de
+apagar a pasta, apague o `exefs.nsp` e renomeie o `exefs-antes.nsp` para `exefs.nsp`.
+
+Não apague a pasta `atmosphere` inteira: é o seu desbloqueio. O `atmosphere/hosts/emummc.txt` pode ficar; ele continua
+bloqueando os servidores da Nintendo na emuMMC, e sem ele o console volta a falar com eles, com risco de banimento.
+
 ## Se algo der errado
 
 O que aconteceu fica em `nossa-dash/registro.txt` (e o menu rápido em `nossa-menu/registro.txt`).
