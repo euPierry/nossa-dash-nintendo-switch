@@ -476,6 +476,30 @@ u32 jogo_estado(u64 id)
 	return R_FAILED(r) ? 0 : view.flags;
 }
 
+// Instalaram, apagaram ou trocaram o cartucho desde a última vez? Chamada a cada poucos segundos, por uma thread só.
+bool porte_mudou(void)
+{
+	static Event records;
+	static FsDeviceOperator device;
+	static bool ready, watching, reading, card;
+	static int soon;
+	if (!ready) {
+		ready = true;
+		watching = R_SUCCEEDED(nsGetApplicationRecordUpdateSystemEvent(&records));
+		reading = R_SUCCEEDED(fsOpenDeviceOperator(&device));
+		if (reading)
+			fsDeviceOperatorIsGameCardInserted(&device, &card);
+	}
+	bool now = card;
+	if (reading && R_SUCCEEDED(fsDeviceOperatorIsGameCardInserted(&device, &now)) && now != card) {
+		card = now;
+		soon = 2; // o sistema leva um instante para ler o cartucho
+	}
+	if (watching && R_SUCCEEDED(eventWait(&records, 0)))
+		soon = 1;
+	return soon && --soon == 0;
+}
+
 static void installed(PorteAchou found)
 {
 	NsApplicationControlData *data = malloc(sizeof *data);
@@ -489,8 +513,11 @@ static void installed(PorteAchou found)
 			char name[64], path[40];
 			seen++;
 			const u32 have = jogo_estado(id);
-			empty += have && !(have & (JOGO_ABRE | JOGO_CARTUCHO));
-			xsdk_log_write("switch: jogo %016llX estado %x", (unsigned long long)id, (unsigned)have);
+			if (have && !(have & (JOGO_ABRE | JOGO_CARTUCHO_DENTRO))) {
+				// o console lembra de todo jogo que já teve; só interessa o que dá para jogar agora
+				empty++;
+				continue;
+			}
 			if (R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_CacheOnly, id, data, sizeof *data, &size)) &&
 				R_FAILED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, data, sizeof *data, &size)))
 				size = 0;
@@ -506,7 +533,7 @@ static void installed(PorteAchou found)
 			found(path, name, true);
 		}
 	free(data);
-	xsdk_log_write("switch: %d jogos no console, %d sem dados, %d sem estar instalados", seen, unread, empty);
+	xsdk_log_write("switch: %d jogos no console, %d sem dados, %d escondidos por não estarem instalados", seen, unread, empty);
 }
 
 static void program(PorteAchou found, const char *path)

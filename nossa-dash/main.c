@@ -630,6 +630,10 @@ static void *scan_thread(void *unused)
 		// pendrive colocado ou tirado: olha a cada quatro segundos
 		if (turns % 80 == 0 && !scan_wanted && !scan_ready && !transfer_busy() && probe_drives(1) != drives_here)
 			scan_wanted = true;
+#ifdef NOSSA_SWITCH
+		if (turns % 80 == 40 && porte_mudou())
+			scan_wanted = true;
+#endif
 		if (scan_wanted && !scan_ready) {
 			scan_wanted = false;
 			scan_busy = true;

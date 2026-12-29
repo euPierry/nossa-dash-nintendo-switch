@@ -158,6 +158,7 @@ void porte_sorteia(void *out, size_t size); // números que ninguém adivinha
 // Entrega cada jogo e programa do console; id vira a pasta "nx:\<id>", onde fica cover.jpg.
 typedef void (*PorteAchou)(const char *path, const char *name, bool game);
 void porte_jogos(PorteAchou achou);
+bool porte_mudou(void); // a lista de jogos do console mudou: hora de olhar de novo
 
 // Os textos que falam do Xbox, trocados na hora de desenhar.
 const char *porte_texto(const char *s);

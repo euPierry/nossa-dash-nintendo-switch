@@ -272,6 +272,7 @@ void xsdk_present_end(void)
 	// dá tempo às threads das capas
 	nanosleep(&(struct timespec){ .tv_nsec = 4000000 }, NULL);
 }
+bool porte_mudou(void) { return false; }
 const char *porte_abrir(void) { return NULL; }
 const char *porte_site(const char *arg) { (void)arg; return NULL; }
 void xsdk_present_close(void) {}
