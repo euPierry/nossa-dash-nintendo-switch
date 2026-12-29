@@ -12,7 +12,7 @@ static const char *nome_do_jogo(uint64_t id)
 	for (int i = 0; i < count; i++)
 		if (same_path(items[i].path, path))
 			return items[i].name;
-	return id == 1 ? "Programa" : "Jogo";
+	return "Jogo";
 }
 
 static void draw_pausado(void)

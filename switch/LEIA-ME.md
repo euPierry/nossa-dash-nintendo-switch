@@ -49,7 +49,7 @@ Para testar no PC: `python3 testes/ftp.py`.
 
 ## Testar no console
 
-Siga o [LEIA-ME.txt](LEIA-ME.txt), que vai junto no pacote.
+Siga o [tutorial](../TUTORIAL.md), que vai junto no pacote.
 
 O menu original volta de quatro jeitos: pela dash, segurando L ao ligar, sozinho depois de três partidas em que a tela não ficou cinco
 segundos de pé, ou apagando o `exefs.nsp` pelo PC.

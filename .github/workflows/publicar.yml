@@ -21,12 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C switch -j$(nproc) VERSAO=$VERSAO
+      - run: make -C switch/menu-rapido
       - uses: actions/upload-artifact@v4
         with:
           name: compilado-switch
           path: |
             switch/nossa-dash.nro
             switch/menu.nsp
+            switch/menu-rapido/exefs.nsp
           if-no-files-found: error
 
   pacote:
@@ -76,4 +78,4 @@ jobs:
           path: pacote
       - run: |
           gh release create "v$VERSAO" --target "$GITHUB_SHA" --title "Nossa Dash Nintendo Switch $VERSAO" \
-            --notes "Baixe NossaDash-Switch.zip e siga o LEIA-ME.txt que vem dentro." pacote/*
+            --notes "Baixe NossaDash-Switch.zip e siga o [tutorial](https://github.com/$GH_REPO/blob/main/TUTORIAL.md). Versão de teste." pacote/*

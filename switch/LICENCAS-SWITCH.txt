@@ -1,5 +1,8 @@
 A dash do Switch também usa a libnx (switchbrew.org) e o deko3d.
 
+O menu rápido usa também stb_truetype (domínio público ou MIT), o ipc.h da libnx e o SaltyNX.h do projeto
+SaltyNX (github.com/masagrator/SaltyNX).
+
 libnx
 
 Copyright 2017-2018 libnx Authors

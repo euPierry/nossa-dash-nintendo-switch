@@ -8,12 +8,7 @@
 #define ASK "/nossa-dash/abrir.txt"
 enum { PAGE = 0x1000, MAX_TEXT = 0x800 };
 
-// Com NO_APLICATIVO ele roda no lugar de um jogo instalado e o programa fica com a memória de um jogo (casa_switch.c).
-#ifdef NO_APLICATIVO
-#define MY_TYPE AppletType_Application
-#else
 #define MY_TYPE AppletType_LibraryApplet
-#endif
 
 // o mínimo: a memória toda é do programa que vai abrir
 u32 __nx_applet_type = MY_TYPE;
@@ -224,21 +219,11 @@ static Result run_program(FsFileSystem *sd)
 		{ EntryType_HosVersion, 0, { hosversionGet(), hosversionIsAtmosphere() ? 0x41544d4f53504852ull : 0 } },
 		{ EntryType_EndOfList, 0, { (u64)about, sizeof about } },
 	};
-#ifdef NO_APLICATIVO
-	// No lugar de um jogo o processo pode ter poucas sessões abertas: o programa precisa das que estas ocupam.
-	fsFsClose(sd);
-	fsExit();
-	smExit();
-#endif
 	armDCacheFlush(code, all);
 	armICacheInvalidate(code, all);
 	memcpy(saved_tls, (u8 *)armGetTls() + 0x100, sizeof saved_tls);
 	r = abridor_entra(config, UINT64_MAX, code);
 	memcpy((u8 *)armGetTls() + 0x100, saved_tls, sizeof saved_tls);
-#ifdef NO_APLICATIVO
-	if (R_FAILED(smInitialize()) || R_FAILED(fsInitialize()) || R_FAILED(fsOpenSdCardFileSystem(sd)))
-		svcExitProcess();
-#endif
 	svcUnmapProcessCodeMemory(self, (u64)code + s[0].file_off, (u64)heap + s[0].file_off, s[0].size);
 	svcUnmapProcessCodeMemory(self, (u64)code + s[1].file_off, (u64)heap + s[1].file_off, s[1].size);
 	svcUnmapProcessCodeMemory(self, (u64)code + s[2].file_off, (u64)heap + s[2].file_off, rw);
@@ -281,10 +266,6 @@ int main(void)
 	static char how[240];
 	snprintf(how, sizeof how, "pedido %d chave %d memoria %lu usada %lu monte %lu deu %x direto %x", asked, mine, total, used, heap_size, heap_result, self_result);
 	heap = at;
-#ifdef NO_APLICATIVO
-	// se o programa sair sem voltar para cá, fica este recado
-	write_result(&sd, r, how);
-#endif
 	// um programa pode pedir para abrir outro ao sair
 	while (ok) {
 		last = r = run_program(&sd);

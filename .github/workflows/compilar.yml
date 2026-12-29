@@ -18,12 +18,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C switch -j$(nproc) VERSAO=$VERSAO
+      - run: make -C switch/menu-rapido
       - uses: actions/upload-artifact@v4
         with:
           name: compilado-switch
           path: |
             switch/nossa-dash.nro
             switch/menu.nsp
+            switch/menu-rapido/exefs.nsp
           if-no-files-found: error
 
   pacote:

@@ -215,10 +215,7 @@ static void *rehearse_program(void *unused)
 		ensaio_foto("game:\\ensaio-1.jpg");
 		if (!casa_janela())
 			xsdk_log_write("ensaio: o programa fechou sozinho");
-		if (casa_hospedando())
-			casa_pede_fim(); // no lugar de um jogo o HOME só pausa
-		else
-			ensaio_aperta(HiddbgNpadButton_Home);
+		ensaio_aperta(HiddbgNpadButton_Home);
 		if (!until_window(false, 25000)) {
 			xsdk_log_write("ensaio: o botao HOME nao fechou, indo por dentro");
 			casa_pede_home();
