@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  VERSAO: 0.${{ github.run_number }}
+  VERSAO: "1.2" # a próxima a publicar: abaixo da publicada, a dash ofereceria "atualizar" para a antiga
 
 jobs:
   compilar:
