@@ -390,7 +390,7 @@ void preencher(Cena& s) {
         if (!ventoinha::pronta) snprintf(s.resumo, sizeof s.resumo, "O sistema não deixou controlar");
         else snprintf(s.resumo, sizeof s.resumo, "Girando a %d%% · %d°C", (int)(ventoinha::girando * 100 + .5f), (int)ventoinha::pele);
     } else if (relogiosOk)
-        snprintf(s.resumo, sizeof s.resumo, "CPU %u MHz · GPU %u MHz · %u°C", (unsigned)(relogios.reais[0] / MHZ),
+        snprintf(s.resumo, sizeof s.resumo, "CPU %u · GPU %u MHz · %u°C", (unsigned)(relogios.reais[0] / MHZ),
                  (unsigned)(relogios.reais[1] / MHZ), (unsigned)(relogios.temps[0] / 1000));
     else snprintf(s.resumo, sizeof s.resumo, "Menu rápido");
     s.bateria = temBateria ? (int)bateria : -1;

@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     Cena s{};
     s.tema = t; s.titulo = "Nossa Dash"; s.bateria = 87; s.escolhido = 5; s.n = 11;
     strcpy(s.hora, "14:32");
-    strcpy(s.resumo, "CPU 1020 MHz · GPU 460 MHz · 42°C");
+    strcpy(s.resumo, "CPU 1020 · GPU 460 MHz · 42°C");
     const Item it[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, VENTOINHA, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, FECHAR_JOGO};
     for (int k = 0; k < 11; k++) s.linhas[k].item = it[k];
     s.linhas[1].chave = 0; s.linhas[4].chave = 0; s.linhas[9].chave = 1;

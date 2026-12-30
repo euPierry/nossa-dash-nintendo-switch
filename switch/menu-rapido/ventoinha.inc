@@ -86,6 +86,15 @@ void girar(Service* relogio, bool temRelogio) {
     const float v = vent_passo(agora, vent_nivel(e, pele, chip, agora));
     if (R_FAILED(fanControllerSetRotationSpeedLevel(&motor, v))) devolver();
     else girando = v;
+    // uma linha no registro alguns segundos depois de cada troca, com a velocidade que o sistema diz ter
+    static VentEscolha anotada = {-1, 0};
+    static int calma;
+    if (anotada.modo != e.modo || anotada.manual != e.manual) { anotada = e; calma = 8; }
+    else if (calma > 0 && --calma == 0) {
+        float lida = -1;
+        fanControllerGetRotationSpeedLevel(&motor, &lida);
+        anota("ventoinha: modo %d, pedi %d%%, lida %d%%, pele %d, chip %d", e.modo, (int)(v * 100 + .5f), (int)(lida * 100 + .5f), (int)pele, (int)chip);
+    }
 }
 void volta(void*) {
     Service relogio;
