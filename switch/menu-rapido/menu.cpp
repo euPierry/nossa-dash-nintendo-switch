@@ -303,8 +303,9 @@ void mudar(Item i, int d, bool confirmar) {
             else confirmaFechar = true;
             break;
         case REPOUSO: if (confirmar) { fechar(); anota("repouso %x", appletStartSleepSequence(true)); } break;
-        case REINICIAR: if (confirmar) { fechar(); anota("reiniciar %x", appletStartRebootSequenceForOverlay()); } break;
-        case DESLIGAR: if (confirmar) { fechar(); anota("desligar %x", appletStartShutdownSequenceForOverlay()); } break;
+        case REINICIAR: if (confirmar) { fechar(); tentativas(0); // desligar por aqui não é falha
+            anota("reiniciar %x", appletStartRebootSequenceForOverlay()); } break;
+        case DESLIGAR: if (confirmar) { fechar(); tentativas(0); anota("desligar %x", appletStartShutdownSequenceForOverlay()); } break;
         case AUTO:
             if (temBrilho) { if (brilhoAuto) lblDisableAutoBrightnessControl(); else lblEnableAutoBrightnessControl(); }
             break;
