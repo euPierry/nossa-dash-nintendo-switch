@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     s.linhas[7].passos = 4; strcpy(s.linhas[7].valor, "Original");
     s.linhas[8].passos = 3; strcpy(s.linhas[8].valor, "Do console");
     if (argc > 3) {
-        s.titulo = "Ventoinha"; s.grupo = "MODO"; s.escolhido = 1; s.n = 5;
+        s.titulo = "Ventoinha"; s.grupo = "MODO"; s.sair = "Voltar"; s.escolhido = 1; s.n = 5;
         strcpy(s.resumo, "Girando a 30% · 47°C");
         for (int k = 0; k < 5; k++) { s.linhas[k] = Linha{}; s.linhas[k].item = (Item)(V_AUTOMATICA + k); }
         strcpy(s.linhas[1].valor, "Em uso");

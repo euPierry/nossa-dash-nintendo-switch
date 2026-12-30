@@ -35,6 +35,7 @@ struct Linha {
 struct Cena {
     Tema tema;
     const char* titulo;
+    const char* sair = "Fechar";     // o que o B faz
     const char* grupo = "CONSOLE";   // o nome em cima da primeira linha
     char hora[8], resumo[64];
     int bateria = -1;
@@ -288,7 +289,7 @@ inline void menu(const Cena& s) {
     const float base = A - 22;
     const Cor bola = claro, dentro = cor(t.fundo, 15);
     botao(32, base, "B", bola, dentro);
-    texto(50, base + 6, 15, fraco, "Fechar");
+    texto(50, base + 6, 15, fraco, s.sair);
     botao(132, base, "A", bola, dentro);
     texto(150, base + 6, 15, fraco, "Escolher");
     botao(250, base, "<", bola, dentro);

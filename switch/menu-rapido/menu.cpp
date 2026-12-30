@@ -381,6 +381,7 @@ void mudar(Item i, int d, bool confirmar, bool soUsa = false) {
 void preencher(Cena& s) {
     s.tema = tema;
     s.titulo = aberto == DE_ENERGIA ? "Energia" : aberto == DE_VENTOINHA ? "Ventoinha" : "Nossa Dash";
+    s.sair = aberto == DE_VENTOINHA ? "Voltar" : "Fechar";
     s.grupo = aberto == DE_VENTOINHA ? "MODO" : "CONSOLE";
     const time_t agora = time(nullptr);
     if (const struct tm* t = localtime(&agora)) strftime(s.hora, sizeof s.hora, "%H:%M", t);
