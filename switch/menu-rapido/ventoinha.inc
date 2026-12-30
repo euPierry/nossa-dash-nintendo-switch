@@ -1,5 +1,7 @@
 // Quem controla a ventoinha. Em Automática não toca em nada: é o sistema. Nos outros modos, tira o controle dele (tc)
 // e gira conforme a temperatura. Antes de o console dormir, e se a leitura falhar, devolve o controle ao sistema.
+// Não registrar isto no aviso de energia do sistema (psc): fez o omm cair ao dormir (0100000000000045, 2165-0001).
+// Quem manda dormir é a dash ou este menu, e os dois devolvem o controle antes (dormir em casa_switch.c e ceder aqui).
 namespace ventoinha {
 
 VentEscolha escolha = {VENT_AUTOMATICA, 50};
@@ -8,9 +10,9 @@ volatile bool pronta;            // o sistema deixou: serviços abertos
 volatile float girando, pele;    // para mostrar
 bool minha;                      // só a thread mexe
 bool gravar;
+volatile int folga;              // segundos sem mexer em nada: o console está indo dormir
 Mutex tranca;
 FanController motor;
-PscPmModule energia;
 Thread fio;
 
 void escolher(int modo, int manual) {
@@ -25,6 +27,12 @@ void devolver() {
     const Result rc = tcEnableFanControl();
     anota("ventoinha: com o sistema %x", rc);
     if (R_SUCCEEDED(rc)) minha = false;
+}
+// chamado logo antes de dormir
+void ceder() {
+    if (!pronta) return;
+    folga = 15;
+    anota("ventoinha: cedida para dormir %x", tcEnableFanControl());
 }
 // a escolha feita na dash chega por este arquivo
 void arquivo(bool& visto) {
@@ -76,6 +84,12 @@ void girar(Service* relogio, bool temRelogio) {
     struct { u8 ligado; u64 programa; u32 perfil, freqs[3], reais[3], forcadas[3], temps[3]; s32 energia[2]; u32 ram[2]; } r;
     if (temRelogio && R_SUCCEEDED(serviceDispatchOut(relogio, 2, r))) chip = r.temps[0] / 1000.f;
     bool doSistema = true;
+    if (minha && R_SUCCEEDED(tcIsFanControlEnabled(&doSistema)) && doSistema) {   // a dash devolveu: vai dormir
+        minha = false;
+        folga = 15;
+        anota("ventoinha: devolvida pela dash");
+        return;
+    }
     if (!minha) fanControllerGetRotationSpeedLevel(&motor, &agora);
     if (R_FAILED(tcIsFanControlEnabled(&doSistema)) || doSistema) {
         const Result t = tcDisableFanControl();
@@ -98,22 +112,12 @@ void girar(Service* relogio, bool temRelogio) {
 }
 void volta(void*) {
     Service relogio;
-    bool temRelogio = false, dormindo = false;
+    bool temRelogio = false;
     bool visto = false;
     int tentar = 0;
     for (;;) {
-        // acorda a cada segundo ou quando o console vai dormir
-        if (R_SUCCEEDED(eventWait(&energia.event, 1000000000ull))) {
-            PscPmState estado;
-            u32 bandeiras;
-            if (R_SUCCEEDED(pscPmModuleGetRequest(&energia, &estado, &bandeiras))) {
-                dormindo = estado != PscPmState_Awake && estado != PscPmState_ReadyAwaken;
-                if (dormindo) devolver();
-                pscPmModuleAcknowledge(&energia, estado);
-            }
-            continue;
-        }
-        if (dormindo) continue;
+        svcSleepThread(1000000000ll);
+        if (folga > 0) { folga = folga - 1; minha = false; continue; }
         // procurar o sys-clk registra o nome dele por um instante: só depois que ele já teve tempo de subir
         if (!temRelogio && tentar < 40 && ++tentar > 30) {
             Handle h;
@@ -124,14 +128,10 @@ void volta(void*) {
         girar(&relogio, temRelogio);
     }
 }
-// sem o aviso de que o console vai dormir não controla: já houve travamento ao dormir em outros programas do tipo
 void ligar() {
     Result rc = tcInitialize();
     if (R_SUCCEEDED(rc)) rc = fanInitialize();
     if (R_SUCCEEDED(rc)) rc = fanOpenController(&motor, 0x3D000001);
-    if (R_SUCCEEDED(rc)) rc = pscmInitialize();
-    const u32 antes[] = {PscPmModuleId_Fan, PscPmModuleId_Tc, PscPmModuleId_Fs};
-    if (R_SUCCEEDED(rc)) rc = pscmGetPmModule(&energia, (PscPmModuleId)125, antes, 3, true);
     if (R_SUCCEEDED(rc)) rc = threadCreate(&fio, volta, nullptr, nullptr, 0x8000, 45, -2);
     if (R_SUCCEEDED(rc)) rc = threadStart(&fio);
     pronta = R_SUCCEEDED(rc);

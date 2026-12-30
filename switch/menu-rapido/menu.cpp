@@ -334,7 +334,7 @@ void mudar(Item i, int d, bool confirmar, bool soUsa = false) {
             ventoinha::escolher(VENT_MANUAL, v < VENT_MENOR ? VENT_MENOR : v > VENT_MAIOR ? VENT_MAIOR : v);
             break;
         }
-        case REPOUSO: if (confirmar) { fechar(); anota("repouso %x", appletStartSleepSequence(true)); } break;
+        case REPOUSO: if (confirmar) { fechar(); ventoinha::ceder(); anota("repouso %x", appletStartSleepSequence(true)); } break;
         case REINICIAR: if (confirmar) { fechar(); tentativas(0); // desligar por aqui não é falha
             anota("reiniciar %x", appletStartRebootSequenceForOverlay()); } break;
         case DESLIGAR: if (confirmar) { fechar(); tentativas(0); anota("desligar %x", appletStartShutdownSequenceForOverlay()); } break;

@@ -72,6 +72,18 @@ static void heard(const char *from, u32 what)
 
 bool casa_jogando(void);
 
+// O menu rápido pode estar com a ventoinha: antes de dormir ela volta para o sistema, e ele retoma depois.
+static void dormir(void)
+{
+	if (R_SUCCEEDED(tcInitialize())) {
+		bool on = true;
+		if (R_SUCCEEDED(tcIsFanControlEnabled(&on)) && !on)
+			note("ventoinha com o sistema", tcEnableFanControl());
+		tcExit();
+	}
+	note("dormir", appletStartSleepSequence(true));
+}
+
 static void hear(void)
 {
 	AppletStorage storage;
@@ -87,7 +99,7 @@ static void hear(void)
 		else if (head[2] == ASK_HOME)
 			wants_home = true;
 		else if (head[2] == ASK_SLEEP)
-			note("dormir", appletStartSleepSequence(true));
+			dormir();
 		else if (head[2] == ASK_OFF)
 			note("desligar", appletStartShutdownSequence());
 		else if (head[2] == ASK_RESTART)
@@ -104,12 +116,12 @@ static void hear(void)
 		case MSG_SLEEP_HOT:
 		case MSG_SLEEP_BATTERY:
 		case MSG_TV_OFF:
-			note("dormir", appletStartSleepSequence(true));
+			dormir();
 			break;
 		case MSG_AUTO_SLEEP:
 			// na dash ele não dorme sozinho: a tela escurece e o FTP continua. Com um jogo aberto, dorme como antes.
 			if (casa_jogando())
-				note("dormir", appletStartSleepSequence(true));
+				dormir();
 			break;
 		case MSG_NO_CARD:
 			// a dash vive no cartão: sem ele não há o que mostrar
