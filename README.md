@@ -17,6 +17,7 @@ Versão de teste: só foi usada em um Switch (V1, sistema 23.5.0, Atmosphère 1.
 - Loja com o catálogo de homebrews do fortheusers
 - FTP do cartão inteiro, para mandar arquivos pela rede
 - Menu rápido ao segurar HOME
+- Modos da ventoinha: automática, silenciosa, fria, máxima e velocidade manual
 - Instalação em um passo: extrair o zip no cartão
 
 **Problema conhecido:** o console já congelou durante envios grandes pelo FTP. Ainda não está resolvido ([detalhes](TUTORIAL.md)).

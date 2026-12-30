@@ -1,4 +1,4 @@
-// Desenha o menu e o mostrador no computador, para olhar antes de instalar: ./previa fonte.ttf saida.ppm
+// Desenha o menu e o mostrador no computador, para olhar antes de instalar: ./previa fonte.ttf saida.ppm [ventoinha]
 #include "desenho.h"
 using namespace desenho;
 int main(int argc, char** argv) {
@@ -11,17 +11,25 @@ int main(int argc, char** argv) {
     passo = L;
     px = q[0];
     Cena s{};
-    s.tema = t; s.titulo = "Nossa Dash"; s.bateria = 87; s.escolhido = 2; s.n = 9;
+    s.tema = t; s.titulo = "Nossa Dash"; s.bateria = 87; s.escolhido = 5; s.n = 11;
     strcpy(s.hora, "14:32");
     strcpy(s.resumo, "CPU 1020 MHz · GPU 460 MHz · 42°C");
-    const Item it[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR};
-    for (int k = 0; k < 9; k++) s.linhas[k].item = it[k];
-    s.linhas[1].chave = 0; s.linhas[4].chave = 0; s.linhas[8].chave = 1;
+    const Item it[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, VENTOINHA, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, FECHAR_JOGO};
+    for (int k = 0; k < 11; k++) s.linhas[k].item = it[k];
+    s.linhas[1].chave = 0; s.linhas[4].chave = 0; s.linhas[9].chave = 1;
     s.linhas[2].barra = .7f; strcpy(s.linhas[2].valor, "70%");
     s.linhas[3].barra = .4f; strcpy(s.linhas[3].valor, "40%");
-    s.linhas[5].passos = 4; s.linhas[5].passo = 1; strcpy(s.linhas[5].valor, "Equilibrado");
-    s.linhas[6].passos = 4; strcpy(s.linhas[6].valor, "Original");
-    s.linhas[7].passos = 3; strcpy(s.linhas[7].valor, "Do console");
+    s.linhas[5].passos = 5; s.linhas[5].passo = 1; strcpy(s.linhas[5].valor, "Silenciosa");
+    s.linhas[6].passos = 4; s.linhas[6].passo = 1; strcpy(s.linhas[6].valor, "Equilibrado");
+    s.linhas[7].passos = 4; strcpy(s.linhas[7].valor, "Original");
+    s.linhas[8].passos = 3; strcpy(s.linhas[8].valor, "Do console");
+    if (argc > 3) {
+        s.titulo = "Ventoinha"; s.grupo = "MODO"; s.escolhido = 1; s.n = 5;
+        strcpy(s.resumo, "Girando a 30% · 47°C");
+        for (int k = 0; k < 5; k++) { s.linhas[k] = Linha{}; s.linhas[k].item = (Item)(V_AUTOMATICA + k); }
+        strcpy(s.linhas[1].valor, "Em uso");
+        s.linhas[4].barra = .375f; strcpy(s.linhas[4].valor, "50%");
+    }
     menu(s);
     px = q[1];
     mostrador(t, {30, 1224, 460, 1600, 44, 87});

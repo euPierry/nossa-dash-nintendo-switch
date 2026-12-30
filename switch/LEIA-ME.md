@@ -3,7 +3,7 @@
 Os mesmos arquivos de `../nossa-dash` compilados para o Switch. O que era do Xbox está refeito aqui, com os mesmos nomes de função.
 
 São dois programas com o mesmo código: `nossa-dash.nro` abre como homebrew, e `menu.nsp` entra no lugar do menu HOME
-(`atmosphere/contents/0100000000001000/exefs.nsp`). Quem faz a troca é a própria dash, em Configurações > Inicialização > Abrir ao ligar.
+(`atmosphere/contents/0100000000001000/exefs.nsp`). Quem faz a troca é a própria dash, em Configurações > Console > Abrir ao ligar.
 
 Num Switch V1 (sistema 23.5.0, Atmosphère 1.12.3) a dash já abriu como homebrew, listou os jogos e recebeu arquivos por FTP. No lugar do menu
 HOME ela também já ligou. Abrir um jogo e o botão HOME, na dash e no jogo, também funcionam. Abrir um homebrew e sair dele com HOME, também. Dormir **ainda não foi conferido**. O que aconteceu fica em `nossa-dash/registro.txt`, no cartão.

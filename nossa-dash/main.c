@@ -1833,6 +1833,10 @@ static void act(const Row *r)
 	case DO_SAVES:
 		saves_open();
 		break;
+	case DO_FAN:
+		if (!fan_next())
+			message = "Não deu para gravar a escolha no cartão.";
+		break;
 	case DO_NET_INSTALL:
 		net_open();
 		break;

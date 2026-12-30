@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include "desenho.h"
 #include "SaltyNX.h"
+#include "../ventoinha.h"
 
 extern "C" {
 u32 __nx_applet_type = AppletType_OverlayApplet;
@@ -61,6 +62,8 @@ void voltaSeFalhou() {
     }
     tentativas(n + 1);
 }
+
+#include "ventoinha.inc"
 
 // ---------------------------------------------------------------- tela
 ViDisplay tela;
@@ -205,17 +208,21 @@ void pedeFecharJogo() {
     }
 }
 
-enum { FECHADO, RAPIDO, DE_ENERGIA, SO_VOLUME } aberto = FECHADO;
+enum { FECHADO, RAPIDO, DE_ENERGIA, DE_VENTOINHA, SO_VOLUME } aberto = FECHADO;
+bool menuAberto() { return aberto == RAPIDO || aberto == DE_ENERGIA || aberto == DE_VENTOINHA; }
 int escolhido = 0;
 
-const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, FECHAR_JOGO};  // o último só com jogo
+const Item MENU[] = {REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, VENTOINHA, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, FECHAR_JOGO};  // o último só com jogo
 bool confirmaFechar;
 const Item ENERGIA[] = {REPOUSO, REINICIAR, DESLIGAR};
+const Item DA_VENTOINHA[] = {V_AUTOMATICA, V_SILENCIOSA, V_FRIA, V_MAXIMA, V_MANUAL};
+constexpr int LUGAR_VENTOINHA = 5;   // em MENU
 bool mostra;            // o mostrador de desempenho, com o menu fechado
 
 const Item* lista(int& n) {
     if (aberto == DE_ENERGIA) { n = 3; return ENERGIA; }
-    n = temJogo ? 10 : 9; return MENU;
+    if (aberto == DE_VENTOINHA) { n = VENT_MODOS; return DA_VENTOINHA; }
+    n = temJogo ? 11 : 10; return MENU;
 }
 void lerAjustes() {
     FILE* f = fopen(PASTA "/ajustes", "r");
@@ -288,12 +295,25 @@ void valor(Item i, char* t, size_t n) {
             else if (!modo) snprintf(t, n, "--");
             else snprintf(t, n, modo->padrao ? "Do console" : (modo->naTv ? "Modo TV" : "Portátil"));
             break;
+        case VENTOINHA: {
+            const VentEscolha e = ventoinha::escolha;
+            if (!ventoinha::pronta) snprintf(t, n, "--");
+            else if (e.modo == VENT_MANUAL) snprintf(t, n, "Manual %d%%", e.manual);
+            else snprintf(t, n, "%s", VENT_NOMES[e.modo]);
+            break;
+        }
+        case V_AUTOMATICA: case V_SILENCIOSA: case V_FRIA: case V_MAXIMA:
+            snprintf(t, n, "%s", !ventoinha::pronta ? "--" : ventoinha::escolha.modo == i - V_AUTOMATICA ? "Em uso" : "");
+            break;
+        case V_MANUAL:
+            snprintf(t, n, ventoinha::escolha.modo == VENT_MANUAL ? "Em uso · %d%%" : "%d%%", ventoinha::escolha.manual);
+            break;
         case FECHAR_JOGO: snprintf(t, n, "%s", confirmaFechar ? "Perde o não salvo: A" : ""); break;
         default: break;
     }
 }
 void fechar();
-void mudar(Item i, int d, bool confirmar) {
+void mudar(Item i, int d, bool confirmar, bool soUsa = false) {
     atualizar();
     if (i != FECHAR_JOGO) confirmaFechar = false;
     switch (i) {
@@ -302,6 +322,18 @@ void mudar(Item i, int d, bool confirmar) {
             if (confirmaFechar) { confirmaFechar = false; fechar(); pedeFecharJogo(); }
             else confirmaFechar = true;
             break;
+        case VENTOINHA:
+            if (confirmar) { aberto = DE_VENTOINHA; escolhido = ventoinha::escolha.modo; }
+            else ventoinha::escolher((ventoinha::escolha.modo + d + VENT_MODOS) % VENT_MODOS, ventoinha::escolha.manual);
+            break;
+        case V_AUTOMATICA: case V_SILENCIOSA: case V_FRIA: case V_MAXIMA:
+            if (confirmar) ventoinha::escolher(i - V_AUTOMATICA, ventoinha::escolha.manual);
+            break;
+        case V_MANUAL: {   // A usa a velocidade marcada; para os lados, muda e já usa
+            const int v = ventoinha::escolha.manual + (soUsa ? 0 : d * 10);
+            ventoinha::escolher(VENT_MANUAL, v < VENT_MENOR ? VENT_MENOR : v > VENT_MAIOR ? VENT_MAIOR : v);
+            break;
+        }
         case REPOUSO: if (confirmar) { fechar(); anota("repouso %x", appletStartSleepSequence(true)); } break;
         case REINICIAR: if (confirmar) { fechar(); tentativas(0); // desligar por aqui não é falha
             anota("reiniciar %x", appletStartRebootSequenceForOverlay()); } break;
@@ -348,11 +380,15 @@ void mudar(Item i, int d, bool confirmar) {
 
 void preencher(Cena& s) {
     s.tema = tema;
-    s.titulo = aberto == DE_ENERGIA ? "Energia" : "Nossa Dash";
+    s.titulo = aberto == DE_ENERGIA ? "Energia" : aberto == DE_VENTOINHA ? "Ventoinha" : "Nossa Dash";
+    s.grupo = aberto == DE_VENTOINHA ? "MODO" : "CONSOLE";
     const time_t agora = time(nullptr);
     if (const struct tm* t = localtime(&agora)) strftime(s.hora, sizeof s.hora, "%H:%M", t);
     else s.hora[0] = 0;
-    if (relogiosOk)
+    if (aberto == DE_VENTOINHA) {
+        if (!ventoinha::pronta) snprintf(s.resumo, sizeof s.resumo, "O sistema não deixou controlar");
+        else snprintf(s.resumo, sizeof s.resumo, "Girando a %d%% · %d°C", (int)(ventoinha::girando * 100 + .5f), (int)ventoinha::pele);
+    } else if (relogiosOk)
         snprintf(s.resumo, sizeof s.resumo, "CPU %u MHz · GPU %u MHz · %u°C", (unsigned)(relogios.reais[0] / MHZ),
                  (unsigned)(relogios.reais[1] / MHZ), (unsigned)(relogios.temps[0] / 1000));
     else snprintf(s.resumo, sizeof s.resumo, "Menu rápido");
@@ -369,6 +405,8 @@ void preencher(Cena& s) {
         if (l.item == MOSTRADOR) l.chave = mostra;
         if (l.item == BRILHO && temBrilho) l.barra = brilho;
         if (l.item == VOLUME && temVolume && volumeMax) l.barra = (float)volume / volumeMax;
+        if (l.item == VENTOINHA && ventoinha::pronta) { l.passos = VENT_MODOS; l.passo = ventoinha::escolha.modo; }
+        if (l.item == V_MANUAL) l.barra = (ventoinha::escolha.manual - VENT_MENOR) / (float)(VENT_MAIOR - VENT_MENOR);
         if (l.item == DESEMPENHO && relogiosOk) { l.passos = 4; l.passo = perfilAtual(); }
         if (l.item == QUADROS && fps) {
             l.passos = 4;
@@ -419,7 +457,7 @@ void desenhar() {
 }
 void abrir(int qual) {
     const bool pegar = qual == RAPIDO || qual == DE_ENERGIA;
-    const bool estava = aberto == RAPIDO || aberto == DE_ENERGIA;
+    const bool estava = menuAberto();
     procura();
     lerTema();
     if (pegar && !estava) {
@@ -434,7 +472,7 @@ void abrir(int qual) {
     desenhar();
 }
 void fechar() {
-    if (aberto == RAPIDO || aberto == DE_ENERGIA) {
+    if (menuAberto()) {
         controle(false);
         appletEndToWatchShortHomeButtonMessage();
     }
@@ -487,6 +525,7 @@ int main() {
     anota("brilho %d volume %d rede %d", temBrilho, temVolume, temRede);
     lerAjustes();
     lerTema();
+    ventoinha::ligar();
     fechar();
     desenhar();
 
@@ -500,7 +539,7 @@ int main() {
         bool mexeu = false;
         while (R_SUCCEEDED(appletGetMessage(&aviso))) {
             anota("aviso %u", (unsigned)aviso);
-            if (aviso == 21 && temTela) { if (aberto == RAPIDO) fechar(); else abrir(RAPIDO); }         // HOME segurado
+            if (aviso == 21 && temTela) { if (aberto == RAPIDO || aberto == DE_VENTOINHA) fechar(); else abrir(RAPIDO); }         // HOME segurado
             else if (aviso == 23 && temTela) abrir(DE_ENERGIA);                                        // desligar segurado
             else if (aviso == 20 || aviso == 22) fechar();                                  // HOME ou desligar, toque curto
             else appletProcessMessage(aviso);
@@ -512,7 +551,7 @@ int main() {
             tentativas(0);
             anota("de pe");
         }
-        if (aberto == RAPIDO || aberto == DE_ENERGIA) {
+        if (menuAberto()) {
             padUpdate(&pad);
             const u64 b = padGetButtonsDown(&pad);
             int n;
@@ -521,8 +560,12 @@ int main() {
             if (b & HidNpadButton_AnyDown) { escolhido = (escolhido + 1) % n; mexeu = true; }
             if (b & HidNpadButton_AnyLeft) { mudar(itens[escolhido], -1, false); mexeu = true; }
             if (b & HidNpadButton_AnyRight) { mudar(itens[escolhido], 1, false); mexeu = true; }
-            if (b & HidNpadButton_A) { mudar(itens[escolhido], 1, true); mexeu = true; }
-            if (b & HidNpadButton_B) { fechar(); mexeu = true; }
+            if (b & HidNpadButton_A) { mudar(itens[escolhido], 1, true, true); mexeu = true; }
+            if (b & HidNpadButton_B) {
+                if (aberto == DE_VENTOINHA) { aberto = RAPIDO; escolhido = LUGAR_VENTOINHA; }   // volta uma tela
+                else fechar();
+                mexeu = true;
+            }
             HidTouchScreenState t = {};
             const bool toca = hidGetTouchScreenStates(&t, 1) && t.count > 0;
             if (toca && !tocava && aberto != FECHADO) {
@@ -553,13 +596,14 @@ int main() {
         }
         if (aberto == SO_VOLUME && agora - somVisto > 1500000000ull) { aberto = FECHADO; mexeu = true; }
         // com o menu aberto ou o mostrador ligado, os numeros se atualizam sozinhos
-        const bool precisa = aberto == RAPIDO || aberto == DE_ENERGIA || (aberto == FECHADO && mostra);
+        const bool precisa = menuAberto() || (aberto == FECHADO && mostra);
         if (precisa && agora - medido > 500000000ull) {
             medido = agora;
             procura();
             atualizar();
             mexeu = true;
         }
+        ventoinha::olhando = aberto == DE_VENTOINHA;
         if (mexeu) desenhar();
         svcSleepThread(aberto == FECHADO ? 50000000 : 16000000);
     }

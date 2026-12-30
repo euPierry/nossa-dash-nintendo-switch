@@ -2,13 +2,13 @@
 
 enum { HOME, LIBRARY, SETTINGS, FILES, WHO, COMMUNITY, DETAILS, SHOP, INSTALLED, SAVES, NETINSTALL, MENU, OPTIONS, POWER, EDIT, KEYS, PERSON, ACTIONS, GAME_ACTIONS, SAVE_ACTIONS }; // de MENU em diante, por cima de outra tela
 enum { SEC_LOOK, SEC_LIBRARY, SEC_PROFILES, SEC_BOOT, SEC_NET, SEC_PADS, SEC_DISK, SEC_ABOUT, SECTIONS };
-static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Inicialização", "Rede e FTP", "Controles",
+static const char *const section_names[SECTIONS] = { "Aparência", "Biblioteca", "Perfis", "Console", "Rede e FTP", "Controles",
 	"Armazenamento", "Sobre" };
 static const UiIcon section_icons[SECTIONS] = { ICON_PALETTE, ICON_GRID, ICON_USER, ICON_POWER, ICON_WIFI, ICON_BLUETOOTH, ICON_DATABASE, ICON_INFO };
 
 enum { ROW_THEME, ROW_SWITCH, ROW_LINK, ROW_INFO, ROW_SLIDER, ROW_BAR };
 enum { DO_NOTHING, DO_THEME, DO_SIZE, DO_STATS, DO_ORDER, DO_COVERS, DO_HIDDEN, DO_RESCAN, DO_BOOT, DO_MICROSOFT,
-	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_NEW_USER, DO_NICK, DO_FACE, DO_MY_PAGE, DO_UPDATE, DO_CHAT, DO_SHOP, DO_INSTALLED, DO_SAVES, DO_NET_INSTALL };
+	DO_RESTART, DO_OFF, DO_SPHAIRA, DO_SETUP, DO_FTP, DO_PAIR, DO_FILES, DO_CARD, DO_LAN, DO_ASK, DO_WHO, DO_PROFILE, DO_NEW_USER, DO_NICK, DO_FACE, DO_MY_PAGE, DO_UPDATE, DO_CHAT, DO_SHOP, DO_INSTALLED, DO_SAVES, DO_NET_INSTALL, DO_FAN };
 enum { LOOK_ROW = 100 }; // em arg de ROW_THEME: daqui em diante, os temas da comunidade instalados
 
 typedef struct {
@@ -67,6 +67,52 @@ static void add_update_row(void)
 									 : "Procurar no GitHub", "");
 }
 
+#ifdef NOSSA_SWITCH
+// A ventoinha é do menu rápido (switch/menu-rapido/ventoinha.inc): a dash lê e grava a escolha no arquivo dele.
+#include "../switch/ventoinha.h"
+#define FAN_FILE "hdd:\\" VENT_ARQUIVO
+static VentEscolha fan = { VENT_AUTOMATICA, 50 };
+static bool fan_here; // o menu rápido está no cartão e já criou o arquivo
+
+static void fan_read(void)
+{
+	static time_t seen;
+	struct stat st;
+	const time_t now = time(NULL);
+	if (now == seen)
+		return;
+	seen = now;
+	FILE *f = stat("hdd:\\atmosphere\\contents\\010000000000100C\\exefs.nsp", &st) == 0 ? fopen(FAN_FILE, "rb") : NULL;
+	fan_here = f != NULL;
+	if (f) {
+		vent_ler(f, &fan);
+		fclose(f);
+	}
+}
+
+// Automática, Silenciosa, Fria, Máxima, 30%, 50%, 70% e de volta. As outras velocidades, no menu rápido.
+static bool fan_next(void)
+{
+	VentEscolha next = fan;
+	if (fan.modo < VENT_MAXIMA)
+		next.modo++;
+	else if (fan.modo == VENT_MAXIMA)
+		next = (VentEscolha){ VENT_MANUAL, 30 };
+	else if (fan.manual < 70)
+		next.manual = fan.manual < 30 ? 30 : fan.manual < 50 ? 50 : 70;
+	else
+		next = (VentEscolha){ VENT_AUTOMATICA, 50 };
+	FILE *f = fopen(FAN_FILE, "wb");
+	if (!f)
+		return false;
+	vent_gravar(f, next);
+	if (fclose(f) != 0)
+		return false;
+	fan = next;
+	return true;
+}
+#endif
+
 static void build_rows(void)
 {
 	char line[128], other[64];
@@ -114,6 +160,14 @@ static void build_rows(void)
 		}
 	} else if (section == SEC_BOOT) {
 		add_switch(DO_BOOT, ICON_POWER, "Abrir ao ligar", "A Nossa Dash entra no lugar do menu HOME", autoboot);
+#ifdef NOSSA_SWITCH
+		static const char *const fan_help[VENT_MODOS] = { "O sistema controla, como de fábrica", "Só gira quando esquenta", "Gira mais cedo e mais forte",
+			"Sempre no máximo", "Velocidade fixa. Acelera sozinha se esquentar" };
+		fan_read();
+		snprintf(line, sizeof line, fan.modo == VENT_MANUAL ? "%s, %d%%" : "%s", VENT_NOMES[fan.modo], fan.manual);
+		add_row(fan_here ? ROW_LINK : ROW_INFO, fan_here ? DO_FAN : DO_NOTHING, ICON_ACTIVITY, "Ventoinha",
+			fan_here ? fan_help[fan.modo] : "Precisa do menu rápido da dash no cartão", fan_here ? line : "Indisponível");
+#endif
 		add_row(ROW_LINK, DO_RESTART, ICON_REFRESH, "Reiniciar o console", "", "");
 		add_row(ROW_LINK, DO_OFF, ICON_CLOSE, "Desligar o console", "", "");
 		add_row(ROW_LINK, DO_MICROSOFT, ICON_SHIELD, "Menu da Nintendo", "Reinicia no menu original. Ou segure L ao ligar", "");

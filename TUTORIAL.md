@@ -64,9 +64,24 @@ aviso de bateria fraca do menu original.
   redistribuir. Baixe o zip na [página de versões dele](https://github.com/masagrator/SaltyNX/releases) e extraia na raiz
   do cartão, como fez com a dash.
 
+## Ventoinha
+
+No menu rápido, em **Ventoinha** (aperte **A** para abrir), ou na dash, em **Configurações > Console > Ventoinha**. A escolha
+vale também depois de reiniciar.
+
+| Modo | O que faz |
+| --- | --- |
+| Automática | O sistema controla, como de fábrica |
+| Silenciosa | Fica parada até 45 °C e gira pouco depois disso |
+| Fria | Gira mais cedo e mais forte |
+| Máxima | Sempre em 100% |
+| Velocidade manual | De 20% a 100% |
+
+Em todos os modos, se o console esquentar demais, ela acelera sozinha e chega a 100% em 57 °C. Precisa do menu rápido.
+
 ## Voltar ao menu original
 
-- Pela dash: **Configurações > Inicialização > Menu da Nintendo**.
+- Pela dash: **Configurações > Console > Menu da Nintendo**.
 - Segurando **L** logo que o console ligar.
 - Se a dash falhar três vezes seguidas ao ligar, o menu original volta sozinho.
 - Pelo computador: apague `atmosphere/contents/0100000000001000/exefs.nsp` do cartão. Em um sistema muito diferente do

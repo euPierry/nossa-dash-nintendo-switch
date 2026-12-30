@@ -16,9 +16,11 @@ inline uint16_t* px;
 inline int passo;               // em pontos
 inline stbtt_fontinfo fonte;
 
-enum Item { REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, REINICIAR, DESLIGAR, FECHAR_JOGO };
+enum Item { REPOUSO, AUTO, BRILHO, VOLUME, AVIAO, DESEMPENHO, QUADROS, RESOLUCAO, MOSTRADOR, REINICIAR, DESLIGAR, FECHAR_JOGO,
+            VENTOINHA, V_AUTOMATICA, V_SILENCIOSA, V_FRIA, V_MAXIMA, V_MANUAL };   // os V_ na ordem dos modos em ventoinha.h
 inline const char* const NOMES[] = {"Modo de repouso", "Brilho automático", "Brilho", "Volume", "Modo avião",
-                                    "Desempenho", "Limite de FPS", "Resolução", "Mostrador na tela", "Reiniciar", "Desligar", "Fechar jogo"};
+                                    "Desempenho", "Limite de FPS", "Resolução", "Mostrador na tela", "Reiniciar", "Desligar", "Fechar jogo",
+                                    "Ventoinha", "Automática", "Silenciosa", "Fria", "Máxima", "Velocidade manual"};
 
 // as cores do tema da dash, 0xAARRGGBB, na ordem do Theme dela
 struct Tema { uint32_t fundo, texto, fraco, cartao, linha, destaque, painel; };
@@ -33,6 +35,7 @@ struct Linha {
 struct Cena {
     Tema tema;
     const char* titulo;
+    const char* grupo = "CONSOLE";   // o nome em cima da primeira linha
     char hora[8], resumo[64];
     int bateria = -1;
     Linha linhas[12];
@@ -189,6 +192,14 @@ inline void icone(Item it, float x, float y, Cor c, Cor fundo) {
             traco(x - 3.5f, y - 3.5f, x + 3.5f, y + 3.5f, 2.4f, c);
             traco(x + 3.5f, y - 3.5f, x - 3.5f, y + 3.5f, 2.4f, c);
             break;
+        case VENTOINHA: case V_AUTOMATICA: case V_SILENCIOSA: case V_FRIA: case V_MAXIMA: case V_MANUAL:
+            for (int k = 0; k < 3; k++) {   // três pás curvas em volta do eixo
+                const float g = k * 2.0944f - 1.57f;
+                traco(x + cosf(g) * 4, y + sinf(g) * 4, x + cosf(g + .35f) * 7.5f, y + sinf(g + .35f) * 7.5f, 5.5f, c);
+            }
+            disco(x, y, 4, fundo);
+            disco(x, y, 2.5f, c);
+            break;
         case REINICIAR:
             arco(x, y, 8, 2.4f, -30, 270, c);
             traco(x, y - 8, x - 4, y - 11, 2.4f, c);
@@ -209,7 +220,7 @@ inline void pilha(float x, float y, int carga, Cor c) {
 }
 
 constexpr int TOPO = 92, VAO = 4, GRUPO = 22;
-inline int altura(const Cena& c) { return c.n > 9 ? 50 : 56; }
+inline int altura(const Cena& c) { return c.n > 10 ? 45 : c.n > 9 ? 50 : 56; }
 // onde começa cada linha; o grupo "Jogo" abre um espaço antes do Desempenho
 inline int topo_da_linha(const Cena& cena, int k) {
     int y = TOPO;
@@ -227,7 +238,7 @@ inline void botao(float x, float y, const char* nome, Cor bola, Cor letra_) {
 
 inline void menu(const Cena& s) {
     const Tema& t = s.tema;
-    const int ALT = altura(s);
+    const int ALT = altura(s), SOBE = ALT < 50 ? 3 : 0;   // em linha baixa, o nome e a barra sobem
     const Cor fundo = cor(t.fundo, 15), painel = cor(t.painel, 15), cartao = cor(t.cartao), claro = cor(t.texto, 15),
               fraco = cor(t.fraco), destaque = cor(t.destaque, 15), branco{15, 15, 15, 15}, linha = cor(t.linha);
     caixa(0, 0, L, A, fundo);
@@ -246,29 +257,29 @@ inline void menu(const Cena& s) {
     for (int k = 0; k < s.n; k++) {
         const Linha& l = s.linhas[k];
         const int y = topo_da_linha(s, k);
-        if ((k == 0 && s.n > 3) || l.item == DESEMPENHO) texto(20, y - 7, 13, fraco, l.item == DESEMPENHO ? "JOGO" : "CONSOLE");
+        if ((k == 0 && s.n > 3) || l.item == DESEMPENHO) texto(20, y - 7, 13, fraco, l.item == DESEMPENHO ? "JOGO" : s.grupo);
         const bool meu = k == s.escolhido;
         const Cor tinta = meu ? branco : claro, apagada = meu ? branco : fraco;
         caixa(14, y, L - 28, ALT, meu ? destaque : cartao, 8);
         icone(l.item, 40, y + ALT / 2.f, tinta, meu ? destaque : cor(t.cartao, 15));
         if (l.barra >= 0) {
-            texto(68, y + 24, 17, tinta, NOMES[l.item]);
-            texto_direita(L - 28, y + 24, 16, apagada, l.valor);
+            texto(68, y + 24 - SOBE, 17, tinta, NOMES[l.item]);
+            texto_direita(L - 28, y + 24 - SOBE, 16, apagada, l.valor);
             const float w = L - 96, cheio = w * (l.barra > 1 ? 1 : l.barra);
-            caixa(68, y + 37, w, 6, meu ? Cor{0, 0, 0, 7} : linha.a > 5 ? linha : Cor{8, 8, 8, 6}, 3);
-            if (cheio > 1) caixa(68, y + 37, cheio, 6, meu ? branco : destaque, 3);
-            disco(68 + cheio, y + 40, meu ? 8 : 6, branco);
+            caixa(68, y + 37 - SOBE, w, 6, meu ? Cor{0, 0, 0, 7} : linha.a > 5 ? linha : Cor{8, 8, 8, 6}, 3);
+            if (cheio > 1) caixa(68, y + 37 - SOBE, cheio, 6, meu ? branco : destaque, 3);
+            disco(68 + cheio, y + 40 - SOBE, meu ? 8 : 6, branco);
         } else if (l.chave >= 0) {
             texto(68, y + ALT / 2 + 6, 17, tinta, NOMES[l.item]);
             const float x = L - 76, cy = y + ALT / 2.f;
             caixa(x, cy - 12, 48, 24, l.chave ? (meu ? branco : destaque) : Cor{6, 6, 6, 12}, 12);
             disco(x + (l.chave ? 36 : 12), cy, 9, l.chave && meu ? destaque : branco);
         } else if (l.passos > 0) {
-            texto(68, y + 24, 17, tinta, NOMES[l.item]);
-            texto_direita(L - 28, y + 24, 16, apagada, l.valor);
+            texto(68, y + 24 - SOBE, 17, tinta, NOMES[l.item]);
+            texto_direita(L - 28, y + 24 - SOBE, 16, apagada, l.valor);
             const float w = (L - 96 - (l.passos - 1) * 4.f) / l.passos;
             for (int i = 0; i < l.passos; i++)
-                caixa(68 + i * (w + 4), y + 37, w, 6, i == l.passo ? (meu ? branco : destaque) : (meu ? Cor{0, 0, 0, 7} : Cor{8, 8, 8, 6}), 3);
+                caixa(68 + i * (w + 4), y + 37 - SOBE, w, 6, i == l.passo ? (meu ? branco : destaque) : (meu ? Cor{0, 0, 0, 7} : Cor{8, 8, 8, 6}), 3);
         } else {
             texto(68, y + ALT / 2 + 6, 17, tinta, NOMES[l.item]);
             texto_direita(L - 28, y + ALT / 2 + 6, 15, apagada, l.valor);

@@ -51,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y gcc python3-pil zlib1g-dev libssl-dev
+      - run: gcc -Wall switch/testes/ventoinha.c -o /tmp/ventoinha && /tmp/ventoinha
       - run: python3 switch/testes/rodar.py telas
       - run: python3 switch/testes/ftp.py
       - run: python3 switch/testes/loja.py

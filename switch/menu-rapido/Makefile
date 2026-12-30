@@ -7,7 +7,7 @@ ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CXXFLAGS := -std=gnu++23 -O2 -g -Wall -Wno-unused-function -ffunction-sections -fdata-sections $(ARCH) -D__SWITCH__ \
 	-fno-exceptions -fno-rtti -Iinc -I$(LIBNX)/include
 
-exefs.nsp: menu.cpp desenho.h menu-rapido.json
+exefs.nsp: menu.cpp desenho.h ventoinha.inc ../ventoinha.h menu-rapido.json
 	mkdir -p build/exefs
 	$(PREFIXO)g++ $(CXXFLAGS) -specs=$(LIBNX)/switch.specs $(ARCH) -Wl,--gc-sections menu.cpp -L$(LIBNX)/lib -lnx -lm -o build/menu.elf
 	$(TOOLS)/elf2nso build/menu.elf build/exefs/main
